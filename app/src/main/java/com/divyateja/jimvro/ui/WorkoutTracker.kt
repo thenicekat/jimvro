@@ -8,17 +8,29 @@ import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.divyateja.jimvro.R
 import android.graphics.Paint
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +42,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +60,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Button
@@ -56,6 +70,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,7 +79,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -72,16 +86,23 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,7 +111,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -99,6 +126,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.divyateja.jimvro.AppViewModel
 import com.divyateja.jimvro.data.ExerciseEntity
 import com.divyateja.jimvro.data.PreviousSet
+import com.divyateja.jimvro.data.WorkoutEntity
 import com.divyateja.jimvro.data.WorkoutSetDetail
 import com.divyateja.jimvro.domain.progressionSuggestion
 import kotlinx.coroutines.delay
@@ -106,10 +134,11 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: AppSettings, onBack: () -> Unit) {
-    val workout by viewModel.workout(workoutId).collectAsStateWithLifecycle(initialValue = null)
-    val sets by viewModel.workoutSets(workoutId).collectAsStateWithLifecycle(initialValue = emptyList())
-    val exercises by viewModel.exercises.collectAsStateWithLifecycle()
-    val groups = sets.groupBy { it.exerciseId }.values.toList()
+    val workout by remember(viewModel, workoutId) { viewModel.workout(workoutId) }
+        .collectAsStateWithLifecycle(initialValue = null)
+    val sets by remember(viewModel, workoutId) { viewModel.workoutSets(workoutId) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val groups = remember(sets) { sets.groupBy { it.exerciseId }.values.toList() }
     val pagerState = rememberPagerState(pageCount = { groups.size.coerceAtLeast(1) })
     var showAddExercise by remember { mutableStateOf(false) }
     var showSummary by remember { mutableStateOf(false) }
@@ -120,13 +149,14 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
     var showDurationEdit by remember { mutableStateOf(false) }
     var pendingSetDelete by remember { mutableStateOf<Long?>(null) }
     var editingMuscleGroup by remember { mutableStateOf<Pair<Long, String>?>(null) }
-    var restRemaining by remember { mutableIntStateOf(0) }
-    var restActive by remember { mutableStateOf(false) }
+    var restUntil by rememberSaveable(workoutId) { mutableLongStateOf(0L) }
+    var restDurationMs by rememberSaveable(workoutId) { mutableLongStateOf(0L) }
     var prMessage by remember { mutableStateOf<String?>(null) }
     var announcedPrSets by remember { mutableStateOf(emptySet<Long>()) }
     var pendingExerciseId by remember { mutableStateOf<Long?>(null) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val currentHaptics by rememberUpdatedState(haptics)
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val scope = rememberCoroutineScope()
     val goToExercise: (Int) -> Unit = { target ->
@@ -144,13 +174,6 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
             pagerState.scrollToPage(groups.lastIndex)
         }
     }
-    LaunchedEffect(restRemaining, restActive) {
-        if (restRemaining > 0) { delay(1_000); restRemaining-- }
-        else if (restActive) { restActive = false; alertRestComplete(context) }
-    }
-    LaunchedEffect(workout?.finishedAt) {
-        while (workout?.finishedAt == null) { now = System.currentTimeMillis(); delay(1_000) }
-    }
     LaunchedEffect(prMessage) {
         if (prMessage != null) {
             delay(4_000)
@@ -158,24 +181,32 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
         }
     }
 
-    val totalVolume = sets.filter { it.isCompleted }.sumOf { (it.reps ?: 0) * (it.weightKg ?: 0.0) }
-    val completed = sets.count { it.isCompleted }
+    val totalVolume = remember(sets) {
+        sets.sumOf { if (it.isCompleted) (it.reps ?: 0) * (it.weightKg ?: 0.0) else 0.0 }
+    }
+    val completed = remember(sets) { sets.count { it.isCompleted } }
     val finished = workout?.finishedAt != null
+    LaunchedEffect(showSummary, finished) {
+        if (finished) {
+            restUntil = 0L
+            if (showSummary) currentHaptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        }
+    }
     val canEdit = !finished || editingFinished
-    val elapsedSeconds = workout?.let { ((it.finishedAt ?: now) - it.createdAt).coerceAtLeast(0) / 1_000 } ?: 0
-    val shareWorkout = { shareWorkoutImage(context, workout?.name ?: "Workout", formatDateForDisplay(workout?.performedOn.orEmpty()), elapsedSeconds, completed, totalVolume, groups) }
+    val sharePalette = MaterialTheme.colorScheme
+    val shareWorkout = { shareWorkoutImage(context, sharePalette, settings, workout?.name ?: "Workout", formatDateForDisplay(workout?.performedOn.orEmpty()), workout.elapsedSeconds(), completed, totalVolume, groups) }
 
-    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             key = { page -> groups.getOrNull(page)?.firstOrNull()?.exerciseId ?: -1L },
         ) { page ->
         val current = groups.getOrNull(page)
         LazyColumn(
             state = rememberLazyListState(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = if (finished) 20.dp else 84.dp),
+            contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
         item {
@@ -184,7 +215,7 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
                     TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 0.dp)) {
                         Icon(Icons.Outlined.ArrowBack, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Workouts")
+                        Text("Back")
                     }
                     Spacer(Modifier.weight(1f))
                     if (finished) {
@@ -192,54 +223,18 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
                             templateName = workout?.name ?: "Workout"
                             showSaveTemplate = true
                         }) { Text("Save template") }
-                        TextButton(onClick = shareWorkout) { Text("Share") }
-                        TextButton(onClick = { editingFinished = !editingFinished }) {
-                            Text(if (editingFinished) "Done" else "Edit")
+                        IconButton(onClick = shareWorkout) { Icon(Icons.Outlined.Share, "Share workout") }
+                        IconButton(onClick = { editingFinished = !editingFinished }) {
+                            Icon(if (editingFinished) Icons.Outlined.Check else Icons.Outlined.Edit,
+                                if (editingFinished) "Finish editing" else "Edit workout")
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                    Column(Modifier.weight(1f)) {
-                        Text(workout?.name ?: "Workout", style = MaterialTheme.typography.headlineMedium)
-                        Text(
-                            "${formatDateForDisplay(workout?.performedOn.orEmpty())} · ${elapsedSeconds.sessionDuration()}",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = if (editingFinished) Modifier.clickable { showDurationEdit = true } else Modifier,
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (totalVolume > 0) {
-                            Text(totalVolume.prettyTracker(), fontSize = 21.sp)
-                            Text("kg volume", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-        }
-
-        if (!finished && restRemaining > 0) item {
-            Row(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Rest", Modifier.weight(1f), fontSize = 13.sp)
-                Text("${restRemaining / 60}:${(restRemaining % 60).toString().padStart(2, '0')}", fontSize = 18.sp)
-                TextButton(onClick = { restRemaining += 30 }) { Text("+30s") }
-                TextButton(onClick = { restRemaining = 0 }) { Text("Skip") }
-            }
-        }
-
-        prMessage?.let { message ->
-            item {
-                Row(
-                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f), RoundedCornerShape(10.dp)).padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("NEW PR", fontSize = 10.sp, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.secondary)
-                    Spacer(Modifier.width(12.dp))
-                    Text(message, fontSize = 13.sp)
-                }
+                Text(workout?.name ?: "Workout", style = MaterialTheme.typography.headlineLarge)
+                Text(formatDateForDisplay(workout?.performedOn.orEmpty()), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SessionClock(workout, completed, totalVolume.weightLabel(settings),
+                    onEditTime = if (editingFinished) ({ showDurationEdit = true }) else null)
             }
         }
 
@@ -268,6 +263,7 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
                     exerciseId = current.first().exerciseId,
                     targetRepLow = current.first().targetRepLow,
                     targetRepHigh = current.first().targetRepHigh,
+                    settings = settings,
                 )
             }
             val nextSetId = current.firstOrNull { !it.isCompleted }?.id
@@ -282,20 +278,22 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
                         onUpdate = { reps, weight -> viewModel.updateSet(set.id, reps, weight, set.rpe) },
                         onSetType = { viewModel.updateSetType(set.id, it) },
                         onComplete = { reps, weightKg ->
-                            viewModel.completeSet(set.id, reps, weightKg)
-                            if (!finished) {
-                                restRemaining = settings.restSeconds
-                                restActive = true
+                            val save = viewModel.completeSet(set.id, reps, weightKg)
+                            if (!finished && settings.restSeconds > 0) {
+                                restDurationMs = settings.restSeconds * 1_000L
+                                restUntil = SystemClock.elapsedRealtime() + restDurationMs
                             }
-                            if (
-                                set.setType == "working" && weightKg != null &&
-                                set.id !in announcedPrSets
-                            ) {
-                                scope.launch {
-                                    if (viewModel.isWeightPersonalRecord(set.exerciseId, set.id, weightKg)) {
-                                        announcedPrSets = announcedPrSets + set.id
-                                        prMessage = "${set.exerciseName} · ${weightKg.prettyTracker()} kg × $reps"
-                                    }
+                            scope.launch {
+                                save.join()
+                                if (save.isCancelled) return@launch
+                                val record = !finished && set.setType == "working" && weightKg != null && weightKg > 0 &&
+                                    set.id !in announcedPrSets && viewModel.isWeightPersonalRecord(set.exerciseId, set.id, weightKg)
+                                if (record && set.id !in announcedPrSets) {
+                                    announcedPrSets = announcedPrSets + set.id
+                                    prMessage = "${set.exerciseName} · ${weightKg.weightLabel(settings)} × $reps"
+                                    currentHaptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                } else {
+                                    currentHaptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
                                 }
                             }
                             if (!finished && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -309,7 +307,7 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(
                         onClick = { viewModel.appendSet(workoutId, current.first().exerciseId) },
-                        modifier = Modifier.weight(1f).height(44.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) {
                         Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(5.dp))
@@ -319,7 +317,7 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
                     if (last.reps != null || last.weightKg != null) {
                         Button(
                             onClick = { viewModel.appendSet(workoutId, last.exerciseId, last.reps, last.weightKg) },
-                            modifier = Modifier.weight(1f).height(44.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface),
                         ) { Text("Repeat last", fontWeight = FontWeight.Normal) }
@@ -348,9 +346,24 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
         }
         }
         }
+        if (!finished) prMessage?.let { PersonalRecordNotice(it) }
+        if (!finished && restUntil > 0L) {
+            RestCountdown(
+                deadline = restUntil,
+                restDurationMs = restDurationMs,
+                onExtend = { restDurationMs += 30_000L; restUntil += 30_000L },
+                onSkip = { restUntil = 0L },
+                onElapsed = { deadline ->
+                    if (restUntil == deadline && workout?.finishedAt == null) {
+                        restUntil = 0L
+                        currentHaptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        notifyRestComplete(context)
+                    }
+                },
+            )
+        }
         if (!finished) Row(
             Modifier
-                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
                 .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -358,15 +371,12 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("$completed/${sets.size} sets", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LinearProgressIndicator(
-                    progress = { if (sets.isEmpty()) 0f else completed.toFloat() / sets.size },
-                    modifier = Modifier.width(96.dp).height(3.dp),
-                    color = MaterialTheme.colorScheme.secondary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    gapSize = 0.dp,
-                    drawStopIndicator = {},
-                )
+                Text("$completed/${sets.size} sets", style = MaterialTheme.typography.titleSmall)
+                val progress = animateFloatAsState(completed.toFloat() / sets.size.coerceAtLeast(1),
+                    tween(340), label = "Session progress")
+                LinearProgressIndicator(progress = { progress.value }, modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.secondary, trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    drawStopIndicator = {})
             }
             Button(
                 onClick = {
@@ -374,16 +384,21 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
                     else { viewModel.finishWorkout(workoutId); showSummary = true }
                 },
                 enabled = sets.isNotEmpty(),
-                modifier = Modifier.height(48.dp),
-                shape = RoundedCornerShape(8.dp),
-                contentPadding = PaddingValues(horizontal = 24.dp),
+                modifier = Modifier.heightIn(min = 50.dp),
+                shape = JournalControl,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary,
+                    contentColor = MaterialTheme.colorScheme.onSecondary),
+                contentPadding = PaddingValues(horizontal = 20.dp),
             ) { Text("Finish workout") }
         }
     }
 
     if (canEdit && showAddExercise) {
+        val exercises by viewModel.exercises.collectAsStateWithLifecycle()
+        val recentExercises by viewModel.recentExercises.collectAsStateWithLifecycle()
         AddExerciseSheet(
             exercises = exercises,
+            recentExercises = recentExercises,
             onToggleFavorite = viewModel::toggleFavorite,
             onCreateExercise = viewModel::findOrCreateExercise,
             onDeleteExercise = viewModel::deleteExercise,
@@ -400,7 +415,7 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
         AlertDialog(
             onDismissRequest = { confirmFinish = false },
             title = { Text("Finish with $remaining set${if (remaining == 1) "" else "s"} unlogged?") },
-            text = { Text("Only completed sets count toward your workout totals. You can keep training to log the rest.") },
+            text = { Text("Only completed sets count toward your totals.") },
             confirmButton = { TextButton(onClick = {
                 confirmFinish = false
                 viewModel.finishWorkout(workoutId)
@@ -409,11 +424,32 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
             dismissButton = { TextButton(onClick = { confirmFinish = false }) { Text("Keep training") } },
         )
     }
-    if (showSummary) {
+    if (showSummary && finished) {
         AlertDialog(
             onDismissRequest = { showSummary = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            icon = {
+                val reveal = remember { Animatable(0f) }
+                LaunchedEffect(Unit) { reveal.animateTo(1f, tween(480)) }
+                Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(progress = { reveal.value }, modifier = Modifier.fillMaxSize(),
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant, color = MaterialTheme.colorScheme.secondary, strokeWidth = 4.dp)
+                    Icon(Icons.Outlined.Check, null, Modifier.size(32.dp).graphicsLayer {
+                        alpha = reveal.value
+                        scaleX = .74f + .26f * reveal.value
+                        scaleY = scaleX
+                    }, tint = MaterialTheme.colorScheme.secondary)
+                }
+            },
             title = { Text("Workout complete") },
-            text = { Text("${elapsedSeconds.sessionDuration()} · $completed sets · ${totalVolume.prettyTracker()} kg volume · ${groups.size} exercises") },
+            text = {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${completed.setCountLabel()} logged", style = MaterialTheme.typography.titleMedium)
+                    Text("${workout.elapsedSeconds().sessionDuration()} · ${totalVolume.weightLabel(settings)} volume",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
             confirmButton = { TextButton(onClick = { showSummary = false; onBack() }) { Text("Done") } },
             dismissButton = { TextButton(onClick = { showSummary = false }) { Text("View workout") } },
         )
@@ -433,7 +469,7 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
     if (showDurationEdit) {
         workout?.let { w ->
             DurationEditDialog(
-                currentSeconds = elapsedSeconds,
+                currentSeconds = w.elapsedSeconds(),
                 onDismiss = { showDurationEdit = false },
                 onConfirm = { newSeconds ->
                     viewModel.updateWorkoutDuration(workoutId, w.createdAt, newSeconds)
@@ -455,31 +491,53 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
     }
 }
 
-private fun shareWorkoutImage(context: Context, name: String, date: String, seconds: Long, completed: Int, volumeKg: Double, groups: List<List<WorkoutSetDetail>>) {
+@Composable
+private fun PersonalRecordNotice(message: String) {
+    val colors = MaterialTheme.colorScheme
+    val gold = if (colors.surface.luminance() < .5f) Color(0xFFE8C475) else Color(0xFF795109)
+    val reveal = remember(message) { Animatable(0f) }
+    LaunchedEffect(message) { reveal.animateTo(1f, tween(FeedbackMotionMillis)) }
+    Row(
+        Modifier.fillMaxWidth()
+            .graphicsLayer { alpha = reveal.value }
+            .background(colors.surface)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("New PR", style = MaterialTheme.typography.labelLarge, color = gold)
+        Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+private fun shareWorkoutImage(context: Context, palette: androidx.compose.material3.ColorScheme, settings: AppSettings, name: String, date: String, seconds: Long, completed: Int, volumeKg: Double, groups: List<List<WorkoutSetDetail>>) {
     val logged = groups.mapNotNull { exerciseSets ->
         exerciseSets.filter { it.isCompleted }.takeIf { it.isNotEmpty() }?.let { sets ->
             exerciseSets.first().exerciseName to sets.joinToString("  ·  ") { set ->
-                listOfNotNull(set.reps?.let { "$it reps" }, set.weightKg?.let { "$it kg" }).joinToString(" × ")
+                listOfNotNull(set.reps?.let { "$it reps" }, set.weightKg?.weightLabel(settings)).joinToString(" × ")
             }
         }
     }
     val bitmap = Bitmap.createBitmap(1080, 430 + logged.size * 140, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    canvas.drawColor(Color.rgb(13, 16, 14))
-    paint.color = Color.rgb(151, 202, 70); paint.textSize = 30f; paint.letterSpacing = 0.12f
-    canvas.drawText("JIMVRO · WORKOUT", 72f, 88f, paint)
-    paint.color = Color.rgb(246, 247, 244); paint.textSize = 58f; paint.letterSpacing = 0f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = context.resources.getFont(R.font.barlow_extrabold) }
+    canvas.drawColor(palette.background.toArgb())
+    paint.color = palette.secondary.toArgb(); paint.textSize = 30f; paint.letterSpacing = 0f
+    canvas.drawText("jimvro", 72f, 88f, paint)
+    paint.typeface = context.resources.getFont(R.font.barlow_semibold)
+    paint.color = palette.onSurface.toArgb(); paint.textSize = 58f; paint.letterSpacing = 0f
     canvas.drawText(name.take(30), 72f, 168f, paint)
-    paint.color = Color.rgb(190, 195, 187); paint.textSize = 28f
+    paint.typeface = context.resources.getFont(R.font.barlow_regular)
+    paint.color = palette.onSurfaceVariant.toArgb(); paint.textSize = 28f
     canvas.drawText("$date · ${seconds.sessionDuration()}", 72f, 218f, paint)
-    paint.color = Color.rgb(246, 247, 244); paint.textSize = 36f
-    canvas.drawText("$completed sets  ·  ${volumeKg.prettyTracker()} kg volume", 72f, 298f, paint)
+    paint.color = palette.onSurface.toArgb(); paint.textSize = 36f
+    canvas.drawText("${completed.setCountLabel()}  ·  ${volumeKg.weightLabel(settings)} volume", 72f, 298f, paint)
     var y = 390f
     logged.forEach { (exercise, sets) ->
-        paint.color = Color.rgb(246, 247, 244); paint.textSize = 32f
+        paint.color = palette.onSurface.toArgb(); paint.textSize = 32f
         canvas.drawText(exercise.take(42), 72f, y, paint)
-        paint.color = Color.rgb(190, 195, 187); paint.textSize = 25f
+        paint.color = palette.onSurfaceVariant.toArgb(); paint.textSize = 25f
         canvas.drawText(sets.take(70), 72f, y + 40f, paint)
         y += 140f
     }
@@ -495,6 +553,93 @@ private fun shareWorkoutImage(context: Context, name: String, date: String, seco
 }
 
 @Composable
+private fun RestCountdown(
+    deadline: Long,
+    restDurationMs: Long,
+    onExtend: () -> Unit,
+    onSkip: () -> Unit,
+    onElapsed: (Long) -> Unit,
+) {
+    var restLeftMs by remember(deadline) { mutableLongStateOf(deadline - SystemClock.elapsedRealtime()) }
+    LaunchedEffect(deadline) {
+        while (restLeftMs > 0L) {
+            delay((restLeftMs - 1L) % 1_000L + 1L)
+            restLeftMs = deadline - SystemClock.elapsedRealtime()
+        }
+        onElapsed(deadline)
+    }
+    if (restLeftMs <= 0L) return
+    val restRemaining = (restLeftMs + 999L) / 1_000L
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(start = 16.dp, end = 6.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        val restProgress = animateFloatAsState(
+            targetValue = (restLeftMs.toFloat() / restDurationMs.coerceAtLeast(1L)).coerceIn(0f, 1f),
+            animationSpec = tween(880, easing = LinearEasing),
+            label = "Rest progress",
+        )
+        val colors = MaterialTheme.colorScheme
+        CircularProgressIndicator(
+            progress = { restProgress.value },
+            modifier = Modifier.size(26.dp).clearAndSetSemantics {},
+            color = colors.secondary,
+            trackColor = colors.outlineVariant,
+            strokeWidth = 2.dp,
+            gapSize = 0.dp,
+        )
+        Column(Modifier.weight(1f).padding(start = 6.dp)) {
+            Text("Rest", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            Text("%d:%02d".format(restRemaining / 60, restRemaining % 60), Modifier.testTag("rest-clock"),
+                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                color = colors.onSurface)
+        }
+        TextButton(onClick = onExtend) { Text("+30s") }
+        TextButton(onClick = onSkip) { Text("Skip") }
+    }
+}
+
+private fun WorkoutEntity?.elapsedSeconds(): Long {
+    if (this == null) return 0L
+    return ((finishedAt ?: System.currentTimeMillis()) - createdAt).coerceAtLeast(0L) / 1_000L
+}
+
+@Composable
+private fun SessionClock(workout: WorkoutEntity?, completed: Int, volume: String, onEditTime: (() -> Unit)?) {
+    var seconds by remember(workout) { mutableLongStateOf(workout.elapsedSeconds()) }
+    LaunchedEffect(workout) {
+        if (workout == null || workout.finishedAt != null) return@LaunchedEffect
+        while (true) {
+            delay(1_000)
+            seconds = workout.elapsedSeconds()
+        }
+    }
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, JournalPanel).padding(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SessionMetric(if (onEditTime == null) "Time" else "Edit time", seconds.sessionDuration(),
+                Modifier.weight(1.2f).then(if (onEditTime != null) Modifier.clickable(role = Role.Button, onClick = onEditTime) else Modifier))
+            SessionMetric("Sets logged", completed.toString(), Modifier.weight(1f), roll = true)
+            SessionMetric("Volume", volume, Modifier.weight(1.15f))
+        }
+    }
+}
+
+@Composable
+private fun SessionMetric(label: String, value: String, modifier: Modifier, roll: Boolean = false) {
+    Column(modifier.heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
+        if (roll) AnimatedContent(value, transitionSpec = {
+            val direction = if (targetState.toInt() > initialState.toInt()) 1 else -1
+            (slideInVertically(tween(240)) { it * direction } + fadeIn(tween(200))) togetherWith
+                (slideOutVertically(tween(180)) { -it * direction } + fadeOut(tween(160)))
+        }, label = "Logged set count") { Text(it, style = style) }
+        else Text(value, style = style)
+    }
+}
+
+@Composable
 private fun EmptyWorkoutCard(onAdd: () -> Unit) {
     Card(
         shape = RoundedCornerShape(12.dp),
@@ -502,8 +647,6 @@ private fun EmptyWorkoutCard(onAdd: () -> Unit) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
     ) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Log your first set", fontSize = 21.sp)
-            Text("Choose an exercise, then record reps and weight as you train.", color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 20.sp)
             Button(
                 onClick = onAdd,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -535,7 +678,7 @@ private fun ExerciseHeader(
             Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    Modifier.clickable(onClick = onEditMuscleGroup).height(40.dp),
+                    Modifier.clickable(onClick = onEditMuscleGroup).heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -543,13 +686,13 @@ private fun ExerciseHeader(
                     Icon(Icons.Outlined.Edit, "Edit muscle group", Modifier.size(12.dp), tint = MaterialTheme.colorScheme.secondary)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("$position of $count", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (count > 1) Text("$position of $count", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        IconButton(onClick = onBack, enabled = canGoBack, modifier = Modifier.size(40.dp)) {
+        if (count > 1) IconButton(onClick = onBack, enabled = canGoBack, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Outlined.ChevronLeft, "Previous exercise")
         }
-        IconButton(onClick = onForward, enabled = canGoForward, modifier = Modifier.size(40.dp)) {
+        if (count > 1) IconButton(onClick = onForward, enabled = canGoForward, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Outlined.ChevronRight, "Next exercise")
         }
     }
@@ -562,43 +705,46 @@ private fun PreviousPerformance(
     exerciseId: Long,
     targetRepLow: Int?,
     targetRepHigh: Int?,
+    settings: AppSettings,
 ) {
-    val previous by viewModel.previousSets(workoutId, exerciseId)
-        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val previous by remember(viewModel, workoutId, exerciseId) {
+        viewModel.previousSets(workoutId, exerciseId)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
     if (previous.isEmpty()) return
     val suggestion = progressionSuggestion(previous, targetRepLow, targetRepHigh)
+    val colors = MaterialTheme.colorScheme
 
     Column(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(12.dp))
+            .background(colors.surfaceVariant, RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Row(Modifier.fillMaxWidth()) {
-            Text("LAST TIME", Modifier.weight(1f), fontSize = 10.sp, letterSpacing = 1.3.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            Text(formatDateForDisplay(previous.first().performedOn), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Last time", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = colors.onSurface)
+            Text(formatDateForDisplay(previous.first().performedOn), fontSize = 11.sp, color = colors.onSurfaceVariant)
         }
         Text(
-            previous.joinToString("  ·  ") { it.summary() },
+            previous.joinToString("  ·  ") { it.summary(settings) },
             fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = colors.onSurfaceVariant,
         )
         suggestion?.let {
             Text(
-                if (it.increase) "Next: ${it.weightKg.prettyTracker()} kg · top of range reached"
-                else "Next: ${it.weightKg.prettyTracker()} kg · build toward ${targetRepHigh} reps",
+                if (it.increase) "Next set · ${it.weightKg.weightLabel(settings)} · top of range reached"
+                else "Next set · ${it.weightKg.weightLabel(settings)} · build toward ${targetRepHigh} reps",
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                color = colors.onSurface,
             )
         }
     }
 }
 
-private fun PreviousSet.summary(): String = when {
-    reps != null && weightKg != null -> "$reps × ${weightKg.prettyTracker()} kg"
+private fun PreviousSet.summary(settings: AppSettings): String = when {
+    reps != null && weightKg != null -> "$reps × ${weightKg.weightLabel(settings)}"
     reps != null -> "$reps reps"
-    weightKg != null -> "${weightKg.prettyTracker()} kg"
+    weightKg != null -> weightKg.weightLabel(settings)
     else -> "—"
 }
 
@@ -615,9 +761,18 @@ private fun TrackerSetRow(
     onUncomplete: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
+    val pulse = remember(set.id) { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val accent = MaterialTheme.colorScheme.secondary
     var reps by remember(set.id, set.reps) { mutableStateOf(set.reps?.toString().orEmpty()) }
     var weight by remember(set.id, set.weightKg, settings.weightUnit) { mutableStateOf(set.weightKg?.displayWeight(settings)?.prettyTracker().orEmpty()) }
-    var showSetMenu by remember(set.id) { mutableStateOf(false) }
+    val setColumnWidth = 58.dp
+    val rowColor = animateColorAsState(when {
+        set.isCompleted -> accent.copy(alpha = .08f)
+        isNext -> MaterialTheme.colorScheme.surfaceVariant
+        else -> Color.Transparent
+    }, tween(FeedbackMotionMillis), label = "Set highlight")
     Column(
         Modifier
             .fillMaxWidth()
@@ -625,54 +780,34 @@ private fun TrackerSetRow(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
             if (showLabels) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Spacer(Modifier.width(88.dp))
-                Text("Reps", Modifier.weight(1f).padding(start = 8.dp), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(settings.weightUnit, Modifier.weight(1f).padding(start = 8.dp), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Done", Modifier.width(48.dp), fontSize = 10.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Set", Modifier.width(setColumnWidth), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Reps", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(settings.weightUnit, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Done", Modifier.width(48.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isNext) 0.64f else 0f), RoundedCornerShape(10.dp))
+                    .drawBehind {
+                        val radius = CornerRadius(14.dp.toPx())
+                        drawRoundRect(rowColor.value, cornerRadius = radius)
+                        drawRoundRect(accent.copy(alpha = pulse.value), cornerRadius = radius)
+                    }
                     .padding(horizontal = 8.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(set.setNumber.toString().padStart(2, '0'), Modifier.width(24.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val typeLabel = when (set.setType) { "warmup" -> "Warm"; "drop" -> "Drop"; else -> "Work" }
+                SetBadge(
+                    set = set, active = isNext || set.isCompleted, readOnly = readOnly,
+                    modifier = Modifier.width(setColumnWidth), onSetType = onSetType, onDelete = onDelete,
+                )
                 if (readOnly) {
-                    Text(typeLabel, Modifier.width(56.dp), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(reps.ifBlank { "—" }, Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 12.dp), fontSize = 16.sp)
                     Text(weight.ifBlank { "—" }, Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 12.dp), fontSize = 16.sp)
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         if (set.isCompleted) Icon(Icons.Outlined.Check, "Set done", tint = MaterialTheme.colorScheme.secondary)
                     }
                 } else {
-                    Box(Modifier.width(56.dp)) {
-                        TextButton(
-                            onClick = { showSetMenu = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(0.dp),
-                        ) {
-                            Text(typeLabel, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        DropdownMenu(expanded = showSetMenu, onDismissRequest = { showSetMenu = false }) {
-                            listOf("working" to "Working", "warmup" to "Warm-up", "drop" to "Drop").forEach { (type, label) ->
-                                DropdownMenuItem(
-                                    text = { Text(label) },
-                                    onClick = { showSetMenu = false; onSetType(type) },
-                                    trailingIcon = { if (set.setType == type) Icon(Icons.Outlined.Check, null) },
-                                )
-                            }
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("Delete set", color = MaterialTheme.colorScheme.error) },
-                                onClick = { showSetMenu = false; onDelete() },
-                                leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                            )
-                        }
-                    }
                     TrackerNumberField(reps, "Reps", Modifier.weight(1f)) { value ->
                         reps = value
                         onUpdate(value.toIntOrNull(), weight.toDoubleOrNull()?.storageWeight(settings))
@@ -684,8 +819,19 @@ private fun TrackerSetRow(
                     Checkbox(
                         checked = set.isCompleted,
                         onCheckedChange = { done ->
-                            if (done) reps.toIntOrNull()?.takeIf { it > 0 }?.let { onComplete(it, weight.toDoubleOrNull()?.storageWeight(settings)) }
-                            else onUncomplete()
+                            if (done) {
+                                reps.toIntOrNull()?.takeIf { it > 0 }?.let {
+                                    scope.launch {
+                                        pulse.snapTo(.22f)
+                                        pulse.animateTo(0f, tween(420))
+                                    }
+                                    onComplete(it, weight.toDoubleOrNull()?.storageWeight(settings))
+                                }
+                            } else {
+                                scope.launch { pulse.snapTo(0f) }
+                                haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
+                                onUncomplete()
+                            }
                         },
                         enabled = set.isCompleted || (reps.toIntOrNull() ?: 0) > 0,
                         modifier = Modifier.size(48.dp).semantics {
@@ -703,15 +849,70 @@ private fun TrackerSetRow(
 }
 
 @Composable
+private fun SetBadge(
+    set: WorkoutSetDetail,
+    active: Boolean,
+    readOnly: Boolean,
+    modifier: Modifier,
+    onSetType: (String) -> Unit,
+    onDelete: () -> Unit,
+) {
+    var menuOpen by remember(set.id, readOnly) { mutableStateOf(false) }
+    val typeLabel = when (set.setType) {
+        "warmup" -> "Warm-up"
+        "drop" -> "Drop"
+        else -> null
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.fillMaxWidth()
+                .then(if (readOnly) Modifier else Modifier.clickable(role = Role.Button) { menuOpen = true })
+                .semantics(mergeDescendants = true) {
+                    contentDescription = if (readOnly) "Set ${set.setNumber}, ${typeLabel ?: "Working"}"
+                    else "Options for set ${set.setNumber}, ${typeLabel ?: "Working"}"
+                }
+                .heightIn(min = 48.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(set.setNumber.toString(), style = MaterialTheme.typography.titleMedium,
+                    color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!readOnly) Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(14.dp))
+            }
+            typeLabel?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            listOf("working" to "Working", "warmup" to "Warm-up", "drop" to "Drop").forEach { (type, label) ->
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    onClick = { menuOpen = false; onSetType(type) },
+                    trailingIcon = { if (set.setType == type) Icon(Icons.Outlined.Check, null) },
+                )
+            }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("Delete set", color = MaterialTheme.colorScheme.error) },
+                onClick = { menuOpen = false; onDelete() },
+                leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
+            )
+        }
+    }
+}
+
+@Composable
 private fun TrackerNumberField(value: String, label: String, modifier: Modifier, onChange: (String) -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    val border = animateColorAsState(if (focused) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant,
+        tween(120), label = "Set field focus")
     BasicTextField(
         value = value,
         onValueChange = { if (it.matches(Regex("^\\d*\\.?\\d*$"))) onChange(it) },
         modifier = modifier
             .height(48.dp)
             .onFocusChanged { focused = it.isFocused }
-            .background(MaterialTheme.colorScheme.secondary.copy(alpha = if (focused) 0.12f else 0f), RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp))
+            .border(if (focused) 2.dp else 1.dp, border.value, RoundedCornerShape(10.dp))
             .semantics { contentDescription = label },
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp),
         singleLine = true,
@@ -729,6 +930,7 @@ private fun TrackerNumberField(value: String, label: String, modifier: Modifier,
 @Composable
 private fun AddExerciseSheet(
     exercises: List<ExerciseEntity>,
+    recentExercises: List<ExerciseEntity>,
     onToggleFavorite: (Long) -> Unit,
     onCreateExercise: suspend (String) -> ExerciseEntity,
     onDeleteExercise: suspend (Long) -> Boolean,
@@ -740,13 +942,13 @@ private fun AddExerciseSheet(
     var weight by remember { mutableStateOf("") }
     FormSheet(
         title = "Add an exercise",
-        description = "Choose a movement; set values from your last session fill in when available.",
+        description = "Leave values blank to use your previous set.",
         primaryLabel = "Add to workout",
         primaryEnabled = selected != null,
         onPrimary = { selected?.let { onAdd(it.id, reps.toIntOrNull(), weight.toDoubleOrNull()) } },
         onDismiss = onDismiss,
     ) {
-        ExerciseSearchField(exercises, selected, { selected = it }, onToggleFavorite, onCreateExercise, onDeleteExercise, { selected = null })
+        ExerciseSearchField(exercises, selected, { selected = it }, onToggleFavorite, onCreateExercise, onDeleteExercise, { selected = null }, recentExercises)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AppField(reps, { reps = it.filter(Char::isDigit) }, "Reps", Modifier.weight(1f))
             AppField(weight, { weight = it.filter { char -> char.isDigit() || char == '.' } }, "Weight", Modifier.weight(1f))
@@ -831,12 +1033,11 @@ private fun MuscleGroupPickerSheet(
     }
 }
 
+private fun Double.weightLabel(settings: AppSettings): String = "${displayWeight(settings).prettyTracker()} ${settings.weightUnit}"
 private fun Double.prettyTracker(): String = if (this % 1.0 == 0.0) toInt().toString() else "%.1f".format(this)
 private fun Long.sessionDuration(): String = "%d:%02d:%02d".format(this / 3600, (this % 3600) / 60, this % 60)
 
-private fun alertRestComplete(context: Context) {
-    val vibrator = if (Build.VERSION.SDK_INT >= 31) context.getSystemService(VibratorManager::class.java).defaultVibrator else @Suppress("DEPRECATION") (context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator)
-    vibrator.vibrate(VibrationEffect.createOneShot(450, VibrationEffect.DEFAULT_AMPLITUDE))
+private fun notifyRestComplete(context: Context) {
     val manager = context.getSystemService(NotificationManager::class.java)
     if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel("rest_timer", "Rest timer", NotificationManager.IMPORTANCE_HIGH))
     if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {

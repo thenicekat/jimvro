@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import com.divyateja.jimvro.MainActivity
 import org.junit.Rule
@@ -16,9 +17,9 @@ class SettingsFlowTest {
         rule.onNodeWithContentDescription("Settings").performClick()
         rule.onNodeWithText("Goals & units").performClick()
         rule.onNodeWithText("Save settings").assertIsDisplayed()
-        rule.onNodeWithText("Meal-time reminders").assertIsDisplayed()
-        rule.onNodeWithText("Breakfast").assertIsDisplayed()
-        rule.onNodeWithText("Lunch").assertIsDisplayed()
-        rule.onNodeWithText("Dinner").assertIsDisplayed()
+        rule.onNodeWithText("Meal-time reminders").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Breakfast").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Lunch").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Dinner").performScrollTo().assertIsDisplayed()
     }
 }

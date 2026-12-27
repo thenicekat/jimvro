@@ -1,16 +1,20 @@
 package com.divyateja.jimvro.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,11 +23,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -32,8 +36,8 @@ import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,18 +49,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,22 +81,25 @@ import kotlinx.coroutines.launch
 fun TemplatesScreen(viewModel: AppViewModel, onBack: () -> Unit, onWorkoutStarted: (Long) -> Unit) {
     val templates by viewModel.templates.collectAsStateWithLifecycle()
     val exercises by viewModel.exercises.collectAsStateWithLifecycle()
+    val recentExercises by viewModel.recentExercises.collectAsStateWithLifecycle()
     var createOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Page(
-        "Training plans",
+        "",
         "Templates",
         "",
-        action = { LibraryAddButton("New") { createOpen = true } },
+        action = { JournalAction("New") { createOpen = true } },
     ) {
         BackLink(onBack)
         if (templates.isEmpty()) {
-            Text("No templates yet. Create one for your regular training split.", color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 21.sp)
+            EmptyJournal(Icons.Outlined.PlayArrow, "Build your first routine",
+                "Choose exercises and rep targets once, then start from here.")
         }
-        templates.forEach { template -> TemplateCard(template, exercises, viewModel, onWorkoutStarted) }
+        templates.forEach { template -> TemplateCard(template, exercises, recentExercises, viewModel, onWorkoutStarted) }
     }
     if (createOpen) CreateTemplateSheet(
         exercises = exercises,
+        recentExercises = recentExercises,
         onToggleFavorite = viewModel::toggleFavorite,
         onCreateExercise = viewModel::findOrCreateExercise,
         onDeleteExercise = viewModel::deleteExercise,
@@ -107,10 +117,12 @@ fun TemplatesScreen(viewModel: AppViewModel, onBack: () -> Unit, onWorkoutStarte
 private fun TemplateCard(
     template: TemplateSummary,
     exercises: List<ExerciseEntity>,
+    recentExercises: List<ExerciseEntity>,
     viewModel: AppViewModel,
     onWorkoutStarted: (Long) -> Unit,
 ) {
-    val lines by viewModel.templateLines(template.id).collectAsStateWithLifecycle(initialValue = emptyList())
+    val lines by remember(viewModel, template.id) { viewModel.templateLines(template.id) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     var addLine by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<TemplateLine?>(null) }
@@ -122,7 +134,7 @@ private fun TemplateCard(
                 Text(template.name, fontSize = 17.sp)
                 Text("${lines.size} exercises", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = { editOpen = !editOpen }, modifier = Modifier.size(44.dp)) {
+            IconButton(onClick = { editOpen = !editOpen }, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Outlined.Edit, if (editOpen) "Done editing ${template.name}" else "Edit ${template.name}")
             }
             IconButton(
@@ -133,7 +145,10 @@ private fun TemplateCard(
                     }
                 },
                 enabled = lines.isNotEmpty(),
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(48.dp),
+                colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
             ) { Icon(Icons.Outlined.PlayArrow, "Start ${template.name}") }
         }
         if (editOpen) {
@@ -169,7 +184,7 @@ private fun TemplateCard(
             TextButton(onClick = { confirmTemplateDelete = true }) { Text("Delete template") }
         }
     }
-    if (addLine) AddTemplateLineSheet(exercises, viewModel::toggleFavorite, viewModel::findOrCreateExercise, viewModel::deleteExercise, onDismiss = { addLine = false }) { exerciseId, sets, low, high ->
+    if (addLine) AddTemplateLineSheet(exercises, recentExercises, viewModel::toggleFavorite, viewModel::findOrCreateExercise, viewModel::deleteExercise, onDismiss = { addLine = false }) { exerciseId, sets, low, high ->
         viewModel.addTemplateLine(template.id, exerciseId, sets, low, high)
         addLine = false
     }
@@ -187,7 +202,7 @@ private fun EditTemplateLineSheet(line: TemplateLine, onDismiss: () -> Unit, onS
     var sets by remember(line.id) { mutableStateOf(line.targetSets.toString()) }
     var low by remember(line.id) { mutableStateOf(line.repLow?.toString().orEmpty()) }
     var high by remember(line.id) { mutableStateOf(line.repHigh?.toString().orEmpty()) }
-    FormSheet("Edit ${line.exerciseName}", "Adjust working targets.", "Save changes", (sets.toIntOrNull() ?: 0) > 0, {
+    FormSheet("Edit ${line.exerciseName}", "", "Save changes", (sets.toIntOrNull() ?: 0) > 0, {
         onSave(sets.toIntOrNull() ?: 1, low.toIntOrNull(), high.toIntOrNull())
     }, onDismiss) {
         AppField(sets, { sets = it.filter(Char::isDigit) }, "Target sets")
@@ -204,13 +219,14 @@ fun RecordsScreen(viewModel: AppViewModel, onBack: () -> Unit, onExercise: (Long
     var mergeInto by remember { mutableStateOf<Long?>(null) }
     val mergeFrom = remember { mutableStateListOf<Long>() }
     var showMerge by remember { mutableStateOf(false) }
-    Page("Training", "Personal records", "Your heaviest logged set for each exercise.", action = {
-        TextButton(onClick = { showMerge = true }, enabled = records.size > 1) { Text("Combine") }
+    Page("", "Personal records", "", action = {
+        if (records.size > 1) TextButton(onClick = { showMerge = true }) { Text("Combine") }
     }) {
         BackLink(onBack)
-        if (records.isEmpty()) Text("No records yet. Log weighted sets to build this list.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (records.isEmpty()) EmptyJournal(Icons.Outlined.StarBorder, "Your best lifts",
+            "Log a set with weight and reps to see your first record.")
         records.groupBy { it.muscleGroup }.forEach { (group, items) ->
-            Text(group.uppercase(), fontSize = 11.sp, letterSpacing = 1.5.sp, color = MaterialTheme.colorScheme.secondary)
+            Text(group.replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
             JournalCard {
                 items.forEach { record ->
                     Row(Modifier.fillMaxWidth().clickable { onExercise(record.exerciseId) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -237,7 +253,7 @@ fun RecordsScreen(viewModel: AppViewModel, onBack: () -> Unit, onExercise: (Long
         { showMerge = false },
         primaryHeight = 60.dp,
     ) {
-        Text("KEEP", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.secondary)
+        Text("Keep", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
         records.forEach { record ->
             FilterChip(
                 selected = mergeInto == record.exerciseId,
@@ -246,7 +262,7 @@ fun RecordsScreen(viewModel: AppViewModel, onBack: () -> Unit, onExercise: (Long
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        Text("DUPLICATES", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.secondary)
+        Text("Duplicates", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
         records.filter { it.exerciseId != mergeInto }.forEach { record ->
             FilterChip(
                 selected = record.exerciseId in mergeFrom,
@@ -261,12 +277,13 @@ fun RecordsScreen(viewModel: AppViewModel, onBack: () -> Unit, onExercise: (Long
 @Composable
 fun ExerciseProgressScreen(viewModel: AppViewModel, exerciseId: Long, onBack: () -> Unit) {
     val exercises by viewModel.exercises.collectAsStateWithLifecycle()
-    val progress by viewModel.exerciseProgress(exerciseId).collectAsStateWithLifecycle(initialValue = emptyList())
+    val progress by remember(viewModel, exerciseId) { viewModel.exerciseProgress(exerciseId) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val exercise = exercises.firstOrNull { it.id == exerciseId }
     Page(
         eyebrow = exercise?.muscleGroup ?: "Exercise",
         title = exercise?.name ?: "Progress",
-        subtitle = "Session volume and top weight over time.",
+        subtitle = "",
     ) {
         BackLink(onBack)
         if (progress.size >= 2) {
@@ -282,9 +299,9 @@ fun ExerciseProgressScreen(viewModel: AppViewModel, exerciseId: Long, onBack: ()
                 }
             }
         } else {
-            Text("Log this exercise in two sessions to unlock its trend.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Trends appear after two sessions.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text("SESSIONS", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (progress.isNotEmpty()) Text("Sessions", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         progress.asReversed().forEachIndexed { index, point ->
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(formatDateForDisplay(point.performedOn), Modifier.weight(1f), fontSize = 13.sp)
@@ -302,14 +319,9 @@ fun ExerciseProgressScreen(viewModel: AppViewModel, exerciseId: Long, onBack: ()
     }
 }
 
-@Composable private fun LibraryAddButton(label: String, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = Modifier.height(40.dp), shape = RoundedCornerShape(9.dp), contentPadding = PaddingValues(horizontal = 13.dp)) {
-        Icon(Icons.Outlined.Add, null, Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text(label)
-    }
-}
-
 @Composable private fun CreateTemplateSheet(
     exercises: List<ExerciseEntity>,
+    recentExercises: List<ExerciseEntity>,
     onToggleFavorite: (Long) -> Unit,
     onCreateExercise: suspend (String) -> ExerciseEntity,
     onDeleteExercise: suspend (Long) -> Boolean,
@@ -325,14 +337,14 @@ fun ExerciseProgressScreen(viewModel: AppViewModel, exerciseId: Long, onBack: ()
 
     FormSheet(
         "Build template",
-        "Set up the whole session now. You can edit it later.",
+        "",
         "Save template",
         name.isNotBlank() && targets.isNotEmpty(),
         { onCreate(name.trim(), targets.toList()) },
         onDismiss,
     ) {
         AppField(name, { name = it }, "Template name")
-        Text("EXERCISES", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.secondary)
+        Text("Exercises", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
         targets.forEachIndexed { index, target ->
             val exercise = exercises.firstOrNull { it.id == target.exerciseId }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -348,6 +360,7 @@ fun ExerciseProgressScreen(viewModel: AppViewModel, exerciseId: Long, onBack: ()
         }
         ExerciseSearchField(
             exercises = exercises.filterNot { exercise -> targets.any { it.exerciseId == exercise.id } },
+            recentExercises = recentExercises,
             selected = selected,
             onSelected = { selected = it },
             onToggleFavorite = onToggleFavorite,
@@ -400,6 +413,7 @@ internal fun ExerciseSearchField(
     onCreateExercise: suspend (String) -> ExerciseEntity,
     onDeleteExercise: suspend (Long) -> Boolean = { false },
     onDeleted: () -> Unit = {},
+    recentExercises: List<ExerciseEntity> = emptyList(),
 ) {
     var pickerOpen by remember { mutableStateOf(false) }
     Surface(
@@ -423,6 +437,7 @@ internal fun ExerciseSearchField(
     if (pickerOpen) {
         ExercisePickerDialog(
             exercises = exercises,
+            recentExercises = recentExercises,
             onDismiss = { pickerOpen = false },
             onSelected = { onSelected(it); pickerOpen = false },
             onToggleFavorite = onToggleFavorite,
@@ -434,7 +449,7 @@ internal fun ExerciseSearchField(
 }
 
 @Composable
-private fun ExercisePickerDialog(
+internal fun ExercisePickerDialog(
     exercises: List<ExerciseEntity>,
     onDismiss: () -> Unit,
     onSelected: (ExerciseEntity) -> Unit,
@@ -442,81 +457,129 @@ private fun ExercisePickerDialog(
     onCreateExercise: suspend (String) -> ExerciseEntity,
     onDeleteExercise: suspend (Long) -> Boolean,
     onDeleted: () -> Unit,
+    title: String = "Choose exercise",
+    secondaryLabel: String? = null,
+    onSecondary: () -> Unit = {},
+    forFirstSet: Boolean = false,
+    error: String? = null,
+    recentExercises: List<ExerciseEntity> = emptyList(),
 ) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var muscle by rememberSaveable { mutableStateOf<String?>(null) }
+    var equipment by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<ExerciseEntity?>(null) }
     var deleteError by remember { mutableStateOf<String?>(null) }
+    var creating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val matches = remember(query, exercises) {
-        exercises.asSequence()
-            .filter { exercise ->
-                query.isBlank() || exercise.name.contains(query, ignoreCase = true)
-            }
-            .sortedWith(compareByDescending<ExerciseEntity> { it.favorite }.thenBy { it.name })
-            .take(100)
-            .toList()
+    val catalog = remember(exercises) { ExerciseCatalog(exercises) }
+    val results = remember(catalog, query, muscle, equipment, recentExercises) {
+        catalog.browse(query, muscle, equipment, recentExercises)
     }
+    val listState = rememberLazyListState()
+    val entrance = remember { Animatable(if (forFirstSet) 0f else 1f) }
+    LaunchedEffect(forFirstSet) {
+        if (forFirstSet) entrance.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+    }
+    LaunchedEffect(query, muscle, equipment) { listState.scrollToItem(0) }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize().systemBarsPadding(),
+            modifier = Modifier.fillMaxSize().systemBarsPadding().imePadding(),
             shape = RectangleShape,
             color = MaterialTheme.colorScheme.background,
         ) {
-            Column(Modifier.padding(top = 12.dp)) {
+            Column(Modifier.graphicsLayer {
+                translationY = (1f - entrance.value) * 32.dp.toPx()
+                alpha = .68f + .32f * entrance.value
+            }.padding(top = 12.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Exercise name", style = MaterialTheme.typography.headlineMedium)
-                        Text("Type a new name or reuse one you logged before", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(title, style = MaterialTheme.typography.headlineMedium)
                     }
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                 }
+                if (error != null) Text(error, Modifier.padding(horizontal = JournalGutter),
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
-                    placeholder = { Text("e.g. Incline dumbbell press") },
+                    placeholder = { Text("Search exercises") },
                     leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(19.dp)) },
+                    trailingIcon = if (query.isNotEmpty()) {
+                        { IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Clear search") } }
+                    } else null,
                     singleLine = true,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.secondary),
+                    shape = JournalControl,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.secondary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        cursorColor = MaterialTheme.colorScheme.secondary,
+                    ),
                 )
-                if (query.isNotBlank() && matches.none { it.name.equals(query.trim(), ignoreCase = true) }) {
-                    TextButton(
-                        onClick = { scope.launch { onSelected(onCreateExercise(query)) } },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
-                    ) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(6.dp)); Text("Use “${query.trim()}”") }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ExerciseCatalogFilter("Muscle", muscle, catalog.muscleGroups, { muscle = it }, Modifier.weight(1f)) {
+                        it.replaceFirstChar(Char::uppercase)
+                    }
+                    ExerciseCatalogFilter("Equipment", equipment, catalog.equipmentOptions, { equipment = it }, Modifier.weight(1f))
                 }
-                if (matches.isNotEmpty()) Text("Previously used", Modifier.padding(horizontal = 20.dp, vertical = 10.dp), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LazyColumn(Modifier.weight(1f)) {
-                    items(matches, key = { it.id }) { exercise ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { onSelected(exercise) }.padding(horizontal = 20.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(exercise.name, style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    listOfNotNull(exercise.target, exercise.equipment).joinToString(" · "),
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            IconButton(onClick = { onToggleFavorite(exercise.id) }) {
-                                Icon(
-                                    if (exercise.favorite) Icons.Outlined.Star else Icons.Outlined.StarBorder,
-                                    if (exercise.favorite) "Remove favorite" else "Add favorite",
-                                    tint = if (exercise.favorite) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            IconButton(onClick = { pendingDelete = exercise }) {
-                                Icon(Icons.Outlined.Delete, "Delete ${exercise.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (secondaryLabel != null) TextButton(onClick = onSecondary, modifier = Modifier.padding(horizontal = 12.dp)) { Text(secondaryLabel) }
+                val customActionIndex = if (results.canCreate) minOf(5, results.exercises.size) else results.exercises.size
+                val recentIds = remember(recentExercises) { recentExercises.map { it.id }.toSet() }
+                val exerciseRow: @Composable (ExerciseEntity) -> Unit = { exercise ->
+                    ExerciseCatalogRow(
+                        exercise, { onSelected(exercise) }, { onToggleFavorite(exercise.id) },
+                        onDelete = if (forFirstSet) null else ({ pendingDelete = exercise }),
+                    )
+                }
+                LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(bottom = 12.dp)) {
+                    if (results.shortcuts.isNotEmpty()) {
+                        item {
+                            val label = if (results.shortcuts.any { it.favorite || it.id in recentIds }) "Favorites and recent" else "Common lifts"
+                            ExerciseCatalogHeading(label)
+                        }
+                        items(results.shortcuts, key = { it.id }) { exerciseRow(it) }
+                        if (results.exercises.isNotEmpty()) item { ExerciseCatalogHeading("More exercises") }
+                    }
+                    if (results.shortcuts.isEmpty() && results.exercises.isEmpty()) {
+                        item {
+                            ExerciseCatalogHeading(
+                                if (muscle != null || equipment != null || query.isNotBlank()) "No matching exercises" else "No exercises yet",
+                            )
+                        }
+                    }
+                    items(results.exercises.subList(0, customActionIndex), key = { it.id }) { exerciseRow(it) }
+                    if (results.canCreate) {
+                        item {
+                            TextButton(
+                                onClick = {
+                                    val name = query.trim()
+                                    creating = true
+                                    scope.launch {
+                                        try {
+                                            onSelected(onCreateExercise(name))
+                                        } finally {
+                                            creating = false
+                                        }
+                                    }
+                                },
+                                enabled = !creating,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                            ) {
+                                Icon(Icons.Outlined.Add, null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Create “${query.trim()}”")
                             }
                         }
-                        HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
                     }
+                    items(results.exercises.subList(customActionIndex, results.exercises.size), key = { it.id }) { exerciseRow(it) }
                 }
             }
         }
@@ -540,8 +603,90 @@ private fun ExercisePickerDialog(
     }
 }
 
+@Composable
+private fun ExerciseCatalogFilter(
+    label: String,
+    selected: String?,
+    options: List<String>,
+    onSelect: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+    display: (String) -> String = { it },
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier) {
+        FilterChip(
+            shape = JournalControl,
+            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            ),
+            border = null,
+            selected = selected != null,
+            onClick = { expanded = true },
+            label = { Text(selected?.let(display) ?: label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            trailingIcon = { Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(16.dp)) },
+            enabled = options.isNotEmpty() || selected != null,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(text = { Text("Any ${label.lowercase(Locale.ROOT)}") }, onClick = {
+                onSelect(null)
+                expanded = false
+            })
+            options.forEach { value ->
+                DropdownMenuItem(text = { Text(display(value)) }, onClick = {
+                    onSelect(value)
+                    expanded = false
+                })
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExerciseCatalogHeading(label: String) {
+    Text(
+        label,
+        Modifier.padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 4.dp),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun ExerciseCatalogRow(
+    exercise: ExerciseEntity,
+    onSelect: () -> Unit,
+    onFavorite: () -> Unit,
+    onDelete: (() -> Unit)?,
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = hapticClick(onSelect)).heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(exercise.name, style = MaterialTheme.typography.titleMedium)
+            val muscle = exercise.muscleGroup.takeUnless { it == "other" }?.replaceFirstChar(Char::uppercase)
+            val details = listOfNotNull(muscle, exercise.catalogEquipment()).joinToString(" · ")
+            if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        IconButton(onClick = hapticClick(onFavorite)) {
+            Icon(
+                if (exercise.favorite) Icons.Outlined.Star else Icons.Outlined.StarBorder,
+                if (exercise.favorite) "Remove ${exercise.name} from favorites" else "Add ${exercise.name} to favorites",
+                tint = if (exercise.favorite) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (onDelete != null) IconButton(onClick = onDelete) {
+            Icon(Icons.Outlined.Delete, "Delete ${exercise.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
+}
+
 @Composable private fun AddTemplateLineSheet(
     exercises: List<ExerciseEntity>,
+    recentExercises: List<ExerciseEntity>,
     onToggleFavorite: (Long) -> Unit,
     onCreateExercise: suspend (String) -> ExerciseEntity,
     onDeleteExercise: suspend (Long) -> Boolean,
@@ -555,7 +700,7 @@ private fun ExercisePickerDialog(
     FormSheet("Add exercise", "Set a target; weight is logged during training.", "Add exercise", selected != null && (sets.toIntOrNull() ?: 0) > 0, {
         selected?.let { onAdd(it.id, sets.toIntOrNull() ?: 3, low.toIntOrNull(), high.toIntOrNull()) }
     }, onDismiss) {
-        ExerciseSearchField(exercises, selected, { selected = it }, onToggleFavorite, onCreateExercise, onDeleteExercise, { selected = null })
+        ExerciseSearchField(exercises, selected, { selected = it }, onToggleFavorite, onCreateExercise, onDeleteExercise, { selected = null }, recentExercises)
         AppField(sets, { sets = it.filter(Char::isDigit) }, "Target sets")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AppField(low, { low = it.filter(Char::isDigit) }, "Min reps", Modifier.weight(1f))

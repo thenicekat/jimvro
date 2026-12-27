@@ -22,7 +22,8 @@ data class AppSettings(
     val weeklyTrainingTarget: Int = 4,
     val healthConnectAutoSync: Boolean = false,
     val geminiApiKey: String = "",
-    val accentColor: AccentColor = AccentColor.OLIVE,
+    val accentColor: AccentColor = AccentColor.Default,
+    val touchFeedbackEnabled: Boolean = true,
 )
 
 internal fun Double.displayWeight(settings: AppSettings): Double =

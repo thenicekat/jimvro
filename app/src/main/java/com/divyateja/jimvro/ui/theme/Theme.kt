@@ -1,7 +1,14 @@
 package com.divyateja.jimvro.ui.theme
 
+import androidx.activity.compose.LocalActivity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -13,71 +20,101 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.divyateja.jimvro.R
 
-val Paper = Color(0xFFF7F8F4)
-val PaperCard = Color(0xFFFFFFFF)
-val Ink = Color(0xFF141813)
-val MutedInk = Color(0xFF62695E)
-val Clay = Color(0xFF577B20)
-val ClayMuted = Color(0xFFE1EBCF)
-val Espresso = Color(0xFF0D0F0E)
-val EspressoCard = Color(0xFF171A18)
+private val Paper = Color(0xFFF3F3F3)
+private val Ink = Color(0xFF191919)
+private val MutedInk = Color(0xFF5E5E5E)
+private val Charcoal = Color(0xFF151515)
+private val DarkSurface = Color(0xFF222222)
+private val LightInk = Color(0xFFF1F1F1)
 
-val Fraunces = FontFamily(
-    Font(R.font.fraunces, FontWeight.Normal),
-    Font(R.font.fraunces, FontWeight.Medium),
-    Font(R.font.fraunces, FontWeight.SemiBold),
+internal val ClubDisplay = FontFamily(Font(R.font.barlow_condensed_black_italic))
+
+private val Barlow = FontFamily(
+    Font(R.font.barlow_regular, FontWeight.Normal),
+    Font(R.font.barlow_medium, FontWeight.Medium),
+    Font(R.font.barlow_semibold, FontWeight.SemiBold),
+    Font(R.font.barlow_extrabold, FontWeight.ExtraBold),
 )
+
+private val JournalTypography = with(Typography()) {
+    copy(
+        displayLarge = displayLarge.copy(fontFamily = Barlow),
+        displayMedium = displayMedium.copy(fontFamily = Barlow),
+        displaySmall = displaySmall.copy(fontFamily = Barlow, fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1.5).sp),
+        headlineLarge = headlineLarge.copy(fontFamily = ClubDisplay, fontSize = 36.sp, lineHeight = 39.sp, fontWeight = FontWeight.Normal, letterSpacing = (-.3).sp),
+        headlineMedium = headlineMedium.copy(fontFamily = Barlow, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.8).sp),
+        headlineSmall = headlineSmall.copy(fontFamily = Barlow, fontWeight = FontWeight.SemiBold),
+        titleLarge = titleLarge.copy(fontFamily = Barlow, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium),
+        titleMedium = titleMedium.copy(fontFamily = Barlow, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium),
+        titleSmall = titleSmall.copy(fontFamily = Barlow, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium),
+        bodyLarge = bodyLarge.copy(fontFamily = Barlow, fontSize = 16.sp, lineHeight = 23.sp, fontWeight = FontWeight.Normal),
+        bodyMedium = bodyMedium.copy(fontFamily = Barlow, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal),
+        bodySmall = bodySmall.copy(fontFamily = Barlow),
+        labelLarge = labelLarge.copy(fontFamily = Barlow, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+        labelMedium = labelMedium.copy(fontFamily = Barlow, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+        labelSmall = labelSmall.copy(fontFamily = Barlow),
+    )
+}
+
+internal val LocalCoverAccent = staticCompositionLocalOf { accentPalette(AccentColor.Default, true) }
 
 internal val LightColors = lightColorScheme(
     primary = Ink,
-    onPrimary = PaperCard,
-    secondary = Clay,
-    onSecondary = Color.White,
-    secondaryContainer = ClayMuted,
-    onSecondaryContainer = Ink,
-    tertiary = Clay,
+    onPrimary = Color.White,
     background = Paper,
     onBackground = Ink,
-    surface = PaperCard,
+    surface = Color.White,
     onSurface = Ink,
-    surfaceVariant = Color(0xFFE8ECE1),
+    surfaceVariant = Color(0xFFEAEAEA),
     onSurfaceVariant = MutedInk,
-    surfaceContainerLowest = PaperCard,
-    surfaceContainerLow = PaperCard,
-    surfaceContainer = PaperCard,
-    surfaceContainerHigh = PaperCard,
-    surfaceContainerHighest = Color(0xFFE9EDE3),
-    outline = Color(0xFF7B8276),
+    surfaceTint = Ink,
+    surfaceDim = Color(0xFFDADADA),
+    surfaceBright = Color.White,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color.White,
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = Color.White,
+    surfaceContainerHighest = Color(0xFFDEDEDE),
+    inverseSurface = DarkSurface,
+    inverseOnSurface = LightInk,
+    inversePrimary = LightInk,
+    outlineVariant = Color(0xFFDADADA),
+    outline = Color(0xFF777777),
     error = Color(0xFFB3261E),
 )
 
 internal val DarkColors = darkColorScheme(
-    primary = Color(0xFFF1F4EC),
-    onPrimary = Espresso,
-    secondary = Color(0xFFA6D85D),
-    onSecondary = Color(0xFF152000),
-    secondaryContainer = Color(0xFF2D3A1E),
-    onSecondaryContainer = Color(0xFFD5EDB5),
-    tertiary = Color(0xFFA6D85D),
-    background = Espresso,
-    onBackground = Color(0xFFF0F3EB),
-    surface = EspressoCard,
-    onSurface = Color(0xFFF0F3EB),
-    surfaceVariant = Color(0xFF242A21),
-    onSurfaceVariant = Color(0xFFBCC4B5),
-    surfaceContainerLowest = Espresso,
-    surfaceContainerLow = EspressoCard,
-    surfaceContainer = EspressoCard,
-    surfaceContainerHigh = Color(0xFF20241F),
-    surfaceContainerHighest = Color(0xFF292E27),
-    outline = Color(0xFF818A7A),
+    primary = LightInk,
+    onPrimary = Charcoal,
+    background = Charcoal,
+    onBackground = LightInk,
+    surface = DarkSurface,
+    onSurface = LightInk,
+    surfaceVariant = Color(0xFF303030),
+    onSurfaceVariant = Color(0xFFBDBDBD),
+    surfaceTint = LightInk,
+    surfaceDim = Charcoal,
+    surfaceBright = Color(0xFF393939),
+    surfaceContainerLowest = Charcoal,
+    surfaceContainerLow = DarkSurface,
+    surfaceContainer = DarkSurface,
+    surfaceContainerHigh = Color(0xFF2D2D2D),
+    surfaceContainerHighest = Color(0xFF393939),
+    inverseSurface = Paper,
+    inverseOnSurface = Ink,
+    inversePrimary = Ink,
+    outlineVariant = Color(0xFF3D3D3D),
+    outline = Color(0xFF969696),
 )
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 internal fun accentColorScheme(dark: Boolean, accent: AccentColor): ColorScheme {
     val palette = accentPalette(accent, dark)
-    return (if (dark) DarkColors else LightColors).copy(
+    val base = if (dark) DarkColors else LightColors
+    return base.copy(
+        primaryContainer = palette.container,
+        onPrimaryContainer = palette.onContainer,
         secondary = palette.color,
         onSecondary = palette.onColor,
         secondaryContainer = palette.container,
@@ -92,7 +129,7 @@ internal fun accentColorScheme(dark: Boolean, accent: AccentColor): ColorScheme 
 @Composable
 fun JimvroTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    accentColor: AccentColor = AccentColor.OLIVE,
+    accentColor: AccentColor = AccentColor.Default,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
@@ -100,21 +137,21 @@ fun JimvroTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val baseTypography = androidx.compose.material3.Typography()
-    MaterialTheme(
-        colorScheme = accentColorScheme(darkTheme, accentColor),
-        typography = baseTypography.copy(
-            displaySmall = baseTypography.displaySmall.copy(fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.5).sp),
-            headlineLarge = baseTypography.headlineLarge.copy(fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.35).sp),
-            headlineMedium = baseTypography.headlineMedium.copy(fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Normal),
-            titleLarge = baseTypography.titleLarge.copy(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium),
-            titleMedium = baseTypography.titleMedium.copy(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium),
-            titleSmall = baseTypography.titleSmall.copy(fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium),
-            bodyLarge = baseTypography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 23.sp, fontWeight = FontWeight.Normal),
-            bodyMedium = baseTypography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal),
-            labelLarge = baseTypography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-            labelMedium = baseTypography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-        ),
-        content = content,
-    )
+    val view = LocalView.current
+    val activity = LocalActivity.current
+    if (!view.isInEditMode && activity != null) {
+        SideEffect {
+            WindowCompat.getInsetsController(activity.window, view).apply {
+                isAppearanceLightStatusBars = !darkTheme
+                isAppearanceLightNavigationBars = !darkTheme
+            }
+        }
+    }
+    CompositionLocalProvider(LocalCoverAccent provides accentPalette(accentColor, true)) {
+        MaterialTheme(
+            colorScheme = accentColorScheme(darkTheme, accentColor),
+            typography = JournalTypography,
+            content = content,
+        )
+    }
 }

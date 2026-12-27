@@ -45,6 +45,7 @@ class MainActivity : FragmentActivity() {
             healthConnectAutoSync = preferences.getBoolean("health_connect_auto_sync", false),
             geminiApiKey = preferences.getString("gemini_api_key", "") ?: "",
             accentColor = AccentColor.fromPreference(preferences.getString("accent_color", null)),
+            touchFeedbackEnabled = preferences.getBoolean("touch_feedback_enabled", true),
         )
         ProteinReminderScheduler.sync(this, initialSettings)
         setContent {
@@ -83,6 +84,7 @@ class MainActivity : FragmentActivity() {
                         .putBoolean("health_connect_auto_sync", value.healthConnectAutoSync)
                         .putString("gemini_api_key", value.geminiApiKey)
                         .putString("accent_color", value.accentColor.name)
+                        .putBoolean("touch_feedback_enabled", value.touchFeedbackEnabled)
                         .apply()
                     ProteinReminderScheduler.sync(this, value)
                 }

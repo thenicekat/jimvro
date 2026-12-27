@@ -19,7 +19,6 @@ import androidx.room.withTransaction
 
 class JimvroRepository(private val database: JimvroDatabase) {
     val measurements = database.measurementDao().observeAll()
-    val latestMeasurement = database.measurementDao().observeLatest()
     val workouts = database.workoutDao().observeSummaries()
     val exercises = database.exerciseDao().observeAll()
     val foodEntries = database.foodDao().observeAll()
@@ -55,6 +54,14 @@ class JimvroRepository(private val database: JimvroDatabase) {
     suspend fun hasBodyFatBetween(start: String, end: String) = database.measurementDao().hasBodyFatBetween(start, end)
     suspend fun addProgressPhoto(value: ProgressPhotoEntity) = database.progressPhotoDao().insert(value)
     suspend fun deleteProgressPhoto(value: ProgressPhotoEntity) = database.progressPhotoDao().delete(value)
+    suspend fun startOneSet(exerciseId: Long, date: String): Long = database.withTransaction {
+        val workouts = database.workoutDao()
+        workouts.latestOpenWorkoutId() ?: workouts.createWorkout(
+            WorkoutEntity(performedOn = date),
+            listOf(WorkoutSetEntity(workoutId = 0, exerciseId = exerciseId)),
+        )
+    }
+
     suspend fun addWorkout(value: WorkoutEntity) = database.workoutDao().insertWorkout(value)
     suspend fun createWorkout(value: WorkoutEntity, sets: List<WorkoutSetEntity>) =
         database.workoutDao().createWorkout(value, sets)

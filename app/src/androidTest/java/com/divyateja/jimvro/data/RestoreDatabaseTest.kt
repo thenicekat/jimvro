@@ -27,7 +27,10 @@ class RestoreDatabaseTest {
         val exercise = repository.findOrCreateExercise("Backup press")
         val workoutId = repository.createWorkout(
             WorkoutEntity(performedOn = "2026-07-23", name = "Backup workout"),
-            listOf(WorkoutSetEntity(workoutId = 0, exerciseId = exercise.id, reps = 8, weightKg = 50.0)),
+            listOf(
+                WorkoutSetEntity(workoutId = 0, exerciseId = exercise.id, reps = 8, weightKg = 50.0, isCompleted = true),
+                WorkoutSetEntity(workoutId = 0, exerciseId = exercise.id, setNumber = 2),
+            ),
         )
         repository.addFood(
             FoodEntryEntity(consumedOn = "2026-07-24", name = "Backup meal", calories = 420.0, proteinG = 35.0),
@@ -45,7 +48,7 @@ class RestoreDatabaseTest {
         assertEquals(4, reopened.templateDao().observeTemplates().first().size)
         assertEquals(listOf("Backup workout"), reopened.workoutDao().observeSummaries().first().map { it.name })
         assertEquals(400.0, reopened.workoutDao().observeSummaries().first().single().volumeKg, 0.001)
-        assertEquals(1, reopened.workoutDao().observeSetDetails(workoutId).first().size)
+        assertEquals(listOf(true, false), reopened.workoutDao().observeSetDetails(workoutId).first().map { it.isCompleted })
         assertEquals(listOf("Backup meal"), reopened.foodDao().observeAll().first().map { it.name })
         assertEquals(listOf("Backup meal"), reopened.foodDao().observeSaved().first().map { it.name })
         assertEquals(listOf("/private/progress.jpg"), reopened.progressPhotoDao().observeAll().first().map { it.uri })

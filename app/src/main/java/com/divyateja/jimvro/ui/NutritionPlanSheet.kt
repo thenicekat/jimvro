@@ -87,12 +87,8 @@ internal fun NutritionPlanSheet(
     val enteredTargets = (calories.toIntOrNull() ?: 0) in 1_200..5_500 && (protein.toIntOrNull() ?: 0) in 20..300
 
     FormSheet(
-        title = when (step) { 0 -> "Your food plan"; 1 -> "Build your estimate"; else -> "Review your plan" },
-        description = when (step) {
-            0 -> "Choose a direction. You'll see and edit the numbers before saving."
-            1 -> "A few details help estimate a starting point. Nothing is sent to a server."
-            else -> "These are starting targets, not a medical prescription. Adjust them to fit your plan."
-        },
+        title = when (step) { 0 -> "Food plan"; 1 -> "Maintenance estimate"; else -> "Daily targets" },
+        description = if (step == 1) "Calculated on this device." else "",
         primaryLabel = when (step) { 0 -> "Continue"; 1 -> "See starting targets"; else -> "Use this plan" },
         primaryEnabled = when (step) { 0 -> goal != null; 1 -> estimate != null; else -> enteredTargets },
         onPrimary = {
@@ -116,7 +112,7 @@ internal fun NutritionPlanSheet(
             }
         },
         onDismiss = onDismiss,
-        dismissLabel = "Not now",
+        dismissLabel = "Cancel",
         scrollKey = step,
     ) {
         if (step > 0) TextButton(onClick = { step -= 1 }) { Text("Back") }
@@ -125,19 +121,13 @@ internal fun NutritionPlanSheet(
                 listOf(NutritionGoal.RECOMP, NutritionGoal.CUT, NutritionGoal.BULK).forEach { choice ->
                     PlanChoiceRow(choice.label, choice.description, goal == choice) { goalName = choice.name }
                 }
-                Text(
-                    "Food guidance uses your goal and what you log, then adjusts meal suggestions through the day.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             1 -> {
-                Text("Your starting details", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     AppField(weight, { weight = it }, "Weight (${settings.weightUnit})", Modifier.weight(1f))
                     AppField(height, { height = it }, "Height (${settings.lengthUnit})", Modifier.weight(1f))
                 }
-                Text("How should we estimate maintenance?", style = MaterialTheme.typography.titleSmall)
+                Text("Estimation method", style = MaterialTheme.typography.titleSmall)
                 if (recentBmr != null) PlanChoiceRow(
                     "Use body scan", "Recent BMR: ${recentBmr.toInt()} kcal/day", method == MaintenanceMethod.BODY_SCAN,
                 ) { methodName = MaintenanceMethod.BODY_SCAN.name }

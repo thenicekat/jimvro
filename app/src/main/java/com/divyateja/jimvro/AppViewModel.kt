@@ -35,7 +35,10 @@ class AppViewModel(private val repository: JimvroRepository) : ViewModel() {
     val progressPhotos = repository.progressPhotos.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     fun weeklyMuscleSets(date: String): Flow<List<WeeklyMuscleSet>> = repository.weeklyMuscleSets(date)
 
-    fun addMeasurement(value: MeasurementEntity) = viewModelScope.launch { repository.addMeasurement(value) }
+    fun addMeasurement(value: MeasurementEntity, onSaved: () -> Unit = {}) = viewModelScope.launch {
+        repository.addMeasurement(value)
+        onSaved()
+    }
     suspend fun importInBodyCsv(input: InputStream) = repository.importInBodyCsv(input)
     fun deleteMeasurement(value: MeasurementEntity) = viewModelScope.launch { repository.deleteMeasurement(value) }
     fun addProgressPhoto(value: ProgressPhotoEntity) = viewModelScope.launch { repository.addProgressPhoto(value) }
@@ -46,6 +49,7 @@ class AppViewModel(private val repository: JimvroRepository) : ViewModel() {
     fun createWorkout(value: WorkoutEntity, sets: List<WorkoutSetEntity>) = viewModelScope.launch {
         repository.createWorkout(value, sets)
     }
+    suspend fun startOneSet(exerciseId: Long, date: String): Long = repository.startOneSet(exerciseId, date)
     fun deleteWorkout(id: Long) = viewModelScope.launch { repository.deleteWorkout(id) }
     fun workout(id: Long): Flow<WorkoutEntity?> = repository.workout(id)
     fun workoutSets(id: Long): Flow<List<WorkoutSetDetail>> = repository.workoutSets(id)

@@ -1,5 +1,7 @@
 package com.divyateja.jimvro.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +53,12 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun WorkoutCalendarScreen(viewModel: AppViewModel, onBack: () -> Unit, onOpenWorkout: (Long) -> Unit) {
+fun WorkoutCalendarScreen(
+    viewModel: AppViewModel,
+    backLabel: String,
+    onBack: () -> Unit,
+    onOpenWorkout: (Long) -> Unit,
+) {
     val workouts by viewModel.workouts.collectAsStateWithLifecycle()
     val locale = LocalConfiguration.current.locales[0]
     var month by remember { mutableStateOf(YearMonth.now()) }
@@ -69,12 +76,10 @@ fun WorkoutCalendarScreen(viewModel: AppViewModel, onBack: () -> Unit, onOpenWor
         TextButton(onClick = onBack, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) {
             Icon(Icons.Outlined.ArrowBack, null, Modifier.size(18.dp))
             Spacer(Modifier.size(4.dp))
-            Text("Workouts")
+            Text(backLabel)
         }
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("TRAINING HISTORY", color = MaterialTheme.colorScheme.secondary, fontSize = 10.sp, letterSpacing = 1.5.sp)
             Text("Calendar", style = MaterialTheme.typography.headlineLarge)
-            Text("See training frequency and open any logged session.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
@@ -126,7 +131,7 @@ fun WorkoutCalendarScreen(viewModel: AppViewModel, onBack: () -> Unit, onOpenWor
                     ) {
                         Text(workout.name ?: "Workout")
                         Text(
-                            "${workout.setCount} sets · ${workout.volumeKg.prettyCalendar()} kg volume",
+                            "${workout.setCount.setCountLabel()} · ${workout.volumeKg.prettyCalendar()} kg volume",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -148,7 +153,12 @@ private fun CalendarDay(
 ) {
     Box(
         modifier.aspectRatio(1f)
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface, RoundedCornerShape(9.dp))
+            .clip(CircleShape)
+            .background(when {
+                selected -> MaterialTheme.colorScheme.secondary
+                sessions.isNotEmpty() -> MaterialTheme.colorScheme.secondaryContainer
+                else -> Color.Transparent
+            })
             .then(if (date != null) Modifier
                 .selectable(selected = selected, role = Role.Button, onClick = onClick)
                 .semantics(mergeDescendants = true) {
@@ -157,9 +167,9 @@ private fun CalendarDay(
         contentAlignment = Alignment.Center,
     ) {
         date?.let {
-            Text(it.dayOfMonth.toString(), modifier = Modifier.clearAndSetSemantics {}, fontSize = 13.sp, color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
+            Text(it.dayOfMonth.toString(), modifier = Modifier.clearAndSetSemantics {}, fontSize = 13.sp, color = if (selected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurface)
             if (sessions.isNotEmpty()) {
-                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).size(5.dp).background(MaterialTheme.colorScheme.secondary, CircleShape))
+                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).size(4.dp).background(if (selected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.secondary, CircleShape))
             }
         }
     }

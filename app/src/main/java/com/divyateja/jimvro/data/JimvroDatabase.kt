@@ -266,9 +266,6 @@ interface MeasurementDao {
     @Query("SELECT * FROM measurements ORDER BY measuredOn DESC, createdAt DESC")
     fun observeAll(): Flow<List<MeasurementEntity>>
 
-    @Query("SELECT * FROM measurements ORDER BY measuredOn DESC, createdAt DESC LIMIT 1")
-    fun observeLatest(): Flow<MeasurementEntity?>
-
     @Query("SELECT EXISTS(SELECT 1 FROM measurements WHERE measuredOn = :date AND weightKg IS NOT NULL)")
     suspend fun hasWeightOn(date: String): Boolean
 
@@ -291,6 +288,9 @@ interface WorkoutDao {
             GROUP BY w.id ORDER BY w.performedOn DESC, w.createdAt DESC""",
     )
     fun observeSummaries(): Flow<List<WorkoutSummary>>
+
+    @Query("SELECT id FROM workouts WHERE finishedAt IS NULL ORDER BY createdAt DESC, id DESC LIMIT 1")
+    suspend fun latestOpenWorkoutId(): Long?
 
     @Query("SELECT COUNT(*) FROM workouts WHERE performedOn = :date")
     fun observeCountOn(date: String): Flow<Int>

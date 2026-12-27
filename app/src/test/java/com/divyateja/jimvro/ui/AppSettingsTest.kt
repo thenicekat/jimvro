@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AppSettingsTest {
-    @Test fun `missing or unrecognized accent preserves existing olive default`() {
+    @Test fun `missing or unrecognized accent uses the olive default`() {
         assertEquals(AccentColor.OLIVE, AppSettings().accentColor)
         assertEquals(AccentColor.OLIVE, AccentColor.fromPreference(null))
         assertEquals(AccentColor.OLIVE, AccentColor.fromPreference("future-color"))

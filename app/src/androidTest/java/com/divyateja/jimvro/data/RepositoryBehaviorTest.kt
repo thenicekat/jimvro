@@ -3,6 +3,9 @@ package com.divyateja.jimvro.data
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -14,6 +17,18 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class RepositoryBehaviorTest {
+    @Test
+    fun concurrentOneSetStartsReuseOneUnloggedSet() = withRepository { repository ->
+        val exercise = repository.findOrCreateExercise("Row")
+        val ids = coroutineScope {
+            List(2) { async { repository.startOneSet(exercise.id, "2026-07-20") } }.awaitAll()
+        }
+        assertEquals(ids.first(), ids.last())
+        val session = repository.workouts.first().single()
+        assertEquals(0, session.setCount)
+        assertFalse(repository.workoutSets(session.id).first().single().isCompleted)
+    }
+
     @Test
     fun backdatedWorkoutIsStoredOnSelectedDay() = withRepository { repository ->
         val workoutId = repository.addWorkout(WorkoutEntity(performedOn = "2026-07-20", name = "Backdated"))

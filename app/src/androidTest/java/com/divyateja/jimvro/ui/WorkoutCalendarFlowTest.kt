@@ -16,8 +16,8 @@ class WorkoutCalendarFlowTest {
     fun calendarOpensFromWorkoutLibraryAndReturns() {
         composeRule.onNodeWithText("Workouts").performClick()
         composeRule.onNodeWithText("Calendar").performClick()
-        composeRule.onNodeWithText("TRAINING HISTORY").assertIsDisplayed()
+        composeRule.onNodeWithText("Calendar").assertIsDisplayed()
         composeRule.onNodeWithText("Workouts").performClick()
-        composeRule.onNodeWithText("RECENT SESSIONS").assertIsDisplayed()
+        composeRule.onNodeWithText("Recent sessions").assertIsDisplayed()
     }
 }

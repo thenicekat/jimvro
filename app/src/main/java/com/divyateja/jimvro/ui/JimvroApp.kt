@@ -7,6 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.ComponentActivity
 import android.graphics.Bitmap
+import com.divyateja.jimvro.R
+import com.divyateja.jimvro.ui.theme.ClubDisplay
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.content.Context
@@ -14,8 +16,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.webkit.MimeTypeMap
 import android.view.WindowManager
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
@@ -23,7 +30,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -38,20 +47,30 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ArrowOutward
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
@@ -63,9 +82,7 @@ import androidx.compose.material.icons.outlined.RotateLeft
 import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Scale
 import androidx.compose.material.icons.outlined.Settings
@@ -73,25 +90,19 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -109,6 +120,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -125,9 +137,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
@@ -138,7 +151,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
@@ -177,10 +189,8 @@ import com.divyateja.jimvro.data.ProgressPhotoEntity
 import com.divyateja.jimvro.data.SavedFoodEntity
 import com.divyateja.jimvro.data.WorkoutEntity
 import com.divyateja.jimvro.data.WorkoutSummary
-import com.divyateja.jimvro.data.WorkoutSetEntity
 import com.divyateja.jimvro.domain.Macros
 import com.divyateja.jimvro.domain.NutritionGuidance
-import com.divyateja.jimvro.domain.NutritionGoal
 import com.divyateja.jimvro.domain.nutritionGuidance
 import com.divyateja.jimvro.domain.scaleMacros
 import com.divyateja.jimvro.domain.weeklyScore
@@ -209,10 +219,8 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
-import org.json.JSONArray
-import org.json.JSONObject
 
-private enum class Destination(val route: String, val label: String, val icon: ImageVector) {
+internal enum class Destination(val route: String, val label: String, val icon: ImageVector) {
     Home("today", "Home", Icons.Outlined.Home),
     Workouts("workouts", "Workouts", Icons.Outlined.FitnessCenter),
     Body("body", "Body", Icons.Outlined.Scale),
@@ -221,13 +229,17 @@ private enum class Destination(val route: String, val label: String, val icon: I
 
 private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 private fun Double.pretty(): String = if (this % 1.0 == 0.0) "%.0f".format(this) else "%.1f".format(this)
-private fun Long.compactDuration(): String = if (this >= 3600) "%dh %02dm".format(this / 3600, (this % 3600) / 60) else "%dm".format(this / 60)
+internal fun Int.setCountLabel(): String = if (this == 1) "1 set" else "$this sets"
+private fun Long.compactDuration(): String = when {
+    this < 60 -> "<1 min"
+    this < 3600 -> "%dm".format(this / 60)
+    else -> "%dh %02dm".format(this / 3600, (this % 3600) / 60)
+}
 private val progressPhotoPoses = listOf("Front", "Side", "Back", "Other")
 
 internal fun ProgressPhotoEntity.poseLabel(): String? =
     notes?.substringBefore(" · ")?.takeIf { it in progressPhotoPoses }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JimvroApp(
     viewModel: AppViewModel,
@@ -236,7 +248,28 @@ fun JimvroApp(
     settings: AppSettings,
     onSettingsChange: (AppSettings) -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
+    CompositionLocalProvider(LocalHapticFeedback provides if (settings.touchFeedbackEnabled) haptics else SilentTouchFeedback) {
+        JimvroContent(viewModel, themeMode, onThemeModeChange, settings, onSettingsChange)
+    }
+}
+
+private object SilentTouchFeedback : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun JimvroContent(
+    viewModel: AppViewModel,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    settings: AppSettings,
+    onSettingsChange: (AppSettings) -> Unit,
+) {
     val navController = rememberNavController()
+    val screenOffset = with(LocalDensity.current) { 14.dp.roundToPx() }
+    val haptics = LocalHapticFeedback.current
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route ?: Destination.Home.route
     val isStandaloneScreen = currentRoute.startsWith("workout/") || currentRoute in setOf("settings", "calendar")
@@ -260,15 +293,7 @@ fun JimvroApp(
     val healthWorkouts by viewModel.workouts.collectAsStateWithLifecycle()
     val healthMeasurements by viewModel.measurements.collectAsStateWithLifecycle()
     val healthFoods by viewModel.foodEntries.collectAsStateWithLifecycle()
-    val catalogExercises by viewModel.exercises.collectAsStateWithLifecycle()
-    var deferredLegacyExerciseId by remember { mutableStateOf<Long?>(null) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    LaunchedEffect(Unit) {
-        if (
-            settings.bodyRemindersEnabled && Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
     val runHealthSync = {
         scope.launch {
             healthMessage = runCatching {
@@ -358,66 +383,63 @@ fun JimvroApp(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             if (!isStandaloneScreen) {
-            TopAppBar(
-                title = {},
-                actions = {
-                    IconButton(
-                        onClick = { navController.navigate("settings") },
-                        modifier = Modifier.padding(end = 12.dp).size(44.dp),
-                    ) {
-                        Icon(Icons.Outlined.Settings, "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+                TopAppBar(
+                    expandedHeight = 50.dp,
+                    title = {
+                        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.Bottom) {
+                            Text("JIMVRO", fontSize = 30.sp, letterSpacing = (-.5).sp, fontFamily = ClubDisplay)
+                            Spacer(Modifier.padding(start = 2.dp, bottom = 5.dp).size(5.dp).background(MaterialTheme.colorScheme.secondary, CircleShape))
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { navController.navigate("settings") }, modifier = Modifier.padding(end = 8.dp)) {
+                            Icon(Icons.Outlined.Settings, "Settings", Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                )
             }
         },
         bottomBar = {
             if (!isStandaloneScreen) {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
-                Destination.entries.forEach { destination ->
-                    NavigationBarItem(
-                        selected = current == destination,
-                        onClick = {
-                            if (current == destination) navController.popBackStack(destination.route, inclusive = false)
-                            else navigateRoot(destination.route)
-                        },
-                        icon = { Icon(destination.icon, null) },
-                        label = { Text(destination.label) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                        ),
-                    )
+                JournalNavigation(current) { destination ->
+                    if (current == destination) navController.popBackStack(destination.route, inclusive = false)
+                    else {
+                        haptics.selectionTick()
+                        navigateRoot(destination.route)
+                    }
                 }
-            }
             }
         },
     ) { padding ->
         NavHost(
             navController = navController,
             startDestination = Destination.Home.route,
-            modifier = Modifier.padding(padding),
-            enterTransition = { EnterTransition.None },
-            exitTransition = { ExitTransition.None },
-            popEnterTransition = { EnterTransition.None },
-            popExitTransition = { ExitTransition.None },
+            modifier = Modifier.fillMaxSize().padding(padding).wrapContentWidth().widthIn(max = 680.dp),
+            enterTransition = {
+                fadeIn(tween(220)) + slideInVertically(tween(270), initialOffsetY = { screenOffset })
+            },
+            exitTransition = { fadeOut(tween(100)) },
         ) {
             composable(Destination.Home.route) {
-                HomeScreen(viewModel, navigateRoot, settings, onOpenWorkout = { id -> navController.navigate("workout/$id") })
+                HomeScreen(viewModel, { navController.navigate(it) }, settings, onOpenWorkout = { id -> navController.navigate("workout/$id") })
             }
             composable(Destination.Workouts.route) {
                 WorkoutsScreen(
-                    viewModel,
+                    viewModel, settings,
                     onOpenWorkout = { id -> navController.navigate("workout/$id") },
                     onTemplates = { navController.navigate("templates") },
                     onRecords = { navController.navigate("records") },
                     onCalendar = { navController.navigate("calendar") },
                 )
             }
-            composable("calendar") {
+            composable("calendar") { entry ->
+                val fromHome = remember(entry) {
+                    navController.previousBackStackEntry?.destination?.route == Destination.Home.route
+                }
                 WorkoutCalendarScreen(
                     viewModel = viewModel,
+                    backLabel = if (fromHome) Destination.Home.label else Destination.Workouts.label,
                     onBack = { navController.popBackStack() },
                     onOpenWorkout = { id -> navController.navigate("workout/$id") },
                 )
@@ -430,17 +452,20 @@ fun JimvroApp(
             }
             composable("settings") {
                 SettingsScreen(
+                    viewModel = viewModel,
                     themeMode = themeMode,
                     onThemeModeChange = onThemeModeChange,
                     accentColor = settings.accentColor,
                     onAccentColorChange = { onSettingsChange(settings.copy(accentColor = it)) },
+                    touchFeedbackEnabled = settings.touchFeedbackEnabled,
+                    onTouchFeedbackChange = { onSettingsChange(settings.copy(touchFeedbackEnabled = it)) },
                     onBack = { navController.popBackStack() },
                     onGoals = { settingsOpen = true },
                     onFoodPlan = { nutritionPlanOpen = true },
                     foodPlanSummary = when {
                         settings.nutritionGoal.isNotBlank() -> "${settings.nutritionGoal.replaceFirstChar(Char::uppercase)} · ${settings.calorieTarget} kcal · ${settings.proteinTarget} g protein"
-                        settings.nutritionGoalsConfirmed -> "Review your daily calorie and protein goals"
-                        else -> "Choose cut, recomp, or bulk"
+                        settings.nutritionGoalsConfirmed -> "${settings.calorieTarget} kcal · ${settings.proteinTarget} g protein"
+                        else -> "Daily calorie and protein targets"
                     },
                     onGeminiKey = { geminiKeyOpen = true },
                     geminiKeyConfigured = settings.geminiApiKey.isNotBlank(),
@@ -507,28 +532,6 @@ fun JimvroApp(
             confirmButton = { TextButton(onClick = { healthMessage = null }) { Text("Done") } },
         )
     }
-    catalogExercises.firstOrNull { it.sourceId == null && it.muscleGroup in LEGACY_MUSCLE_GROUPS && it.id != deferredLegacyExerciseId }?.let { exercise ->
-        AlertDialog(
-            onDismissRequest = { deferredLegacyExerciseId = exercise.id },
-            title = { Text("Categorize ${exercise.name}") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("This existing exercise uses the old ${exercise.muscleGroup} category. Choose its specific group; workouts and templates will update automatically.")
-                    MUSCLE_GROUPS.filter { it != "other" }.chunked(3).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            row.forEach { group ->
-                                FilterChip(selected = false, onClick = {
-                                    viewModel.updateMuscleGroup(exercise.id, group)
-                                    deferredLegacyExerciseId = null
-                                }, label = { Text(group.replaceFirstChar(Char::uppercase)) })
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { deferredLegacyExerciseId = exercise.id }) { Text("Later") } },
-        )
-    }
     restoreMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { restoreMessage = null },
@@ -546,64 +549,70 @@ internal fun Page(
     title: String,
     subtitle: String,
     action: (@Composable () -> Unit)? = null,
-    showHeader: Boolean = true,
+    @androidx.annotation.DrawableRes artwork: Int? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
+        contentPadding = PaddingValues(horizontal = JournalGutter, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (showHeader) {
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        Text(eyebrow.uppercase(), color = MaterialTheme.colorScheme.secondary, fontSize = 10.sp, letterSpacing = 1.5.sp)
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    if (eyebrow.isNotBlank()) Text(eyebrow, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium)
+                    if (artwork != null) ClubTitle(title, artwork)
+                    else Text(title, style = MaterialTheme.typography.headlineLarge)
+                    if (subtitle.isNotBlank()) {
                         Spacer(Modifier.height(6.dp))
-                        Text(title, style = MaterialTheme.typography.headlineLarge)
-                        if (subtitle.isNotBlank()) {
-                            Spacer(Modifier.height(6.dp))
-                            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                        }
+                        Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     }
-                    action?.invoke()
                 }
+                action?.invoke()
             }
-        } else if (action != null) item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { action() }
         }
-        item { Column(verticalArrangement = Arrangement.spacedBy(14.dp), content = content) }
-    }
-}
-
-@Composable
-private fun HeaderAddButton(label: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.height(42.dp),
-        shape = RoundedCornerShape(9.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.onSurface,
-            contentColor = MaterialTheme.colorScheme.surface,
-        ),
-        contentPadding = PaddingValues(horizontal = 14.dp),
-    ) {
-        Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, fontSize = 13.sp)
+        item { Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = content) }
     }
 }
 
 @Composable
 internal fun JournalCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(0.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
-        Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(9.dp), content = content)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp), content = content)
+}
+
+private fun String.journalDate(today: LocalDate): String =
+    if (startsWith("${today.year}-")) formatDateShort(this) else formatDateForDisplay(this)
+
+private fun trainingTotal(sets: Int, volumeKg: Double, settings: AppSettings): String {
+    val volume = volumeKg.displayWeight(settings).pretty()
+    return if (volumeKg > 0) "${sets.setCountLabel()} · $volume ${settings.weightUnit} moved" else sets.setCountLabel()
+}
+
+private fun measurementSummary(
+    today: LocalDate,
+    readings: List<MeasurementEntity>,
+    previous: MeasurementEntity?,
+    settings: AppSettings,
+): String {
+    val unit = settings.weightUnit
+    val weight = readings.firstNotNullOfOrNull { it.weightKg }
+    val lastWeight = previous?.weightKg
+    if (weight == null) {
+        return when {
+            readings.isNotEmpty() -> "Recorded today"
+            lastWeight != null -> "Last weigh-in · ${lastWeight.displayWeight(settings).pretty()} $unit on ${previous.measuredOn.journalDate(today)}"
+            else -> "Add a weigh-in"
+        }
     }
+    val value = "${weight.displayWeight(settings).pretty()} $unit"
+    if (lastWeight == null) return value
+    val change = (weight - lastWeight).displayWeight(settings)
+    val delta = when {
+        kotlin.math.abs(change) < 0.05 -> "No change"
+        change > 0 -> "+${change.pretty()} $unit"
+        else -> "${change.pretty()} $unit"
+    }
+    return "$value · $delta since ${previous.measuredOn.journalDate(today)}"
 }
 
 @Composable
@@ -614,122 +623,181 @@ private fun HomeScreen(viewModel: AppViewModel, onNavigate: (String) -> Unit, se
     var date by remember { mutableStateOf(today()) }
     LaunchedEffect(Unit) { while (isActive) { delay(60_000); date = today() } }
     val weeklyMuscleSets by remember(date) { viewModel.weeklyMuscleSets(date) }.collectAsStateWithLifecycle(emptyList())
-    val todayFoods = foods.filter { it.consumedOn == date }
-    val nutrition = foodDayMetrics(foods, date)
-    val calories = nutritionTotal(nutrition.calories, nutrition.entryCount, nutrition.missingCalories)
-    val protein = nutritionTotal(nutrition.proteinG, nutrition.entryCount, nutrition.missingProtein)
-    val todayWorkouts = workouts.filter { it.performedOn == date }
-    val volume = todayWorkouts.sumOf { it.volumeKg }
-    val weeklyVolume = remember(workouts) { weeklyVolumePoints(workouts) }
-    val weeklyScore = remember(date, workouts, foods, measurements, settings) {
-        weeklyScore(LocalDate.parse(date), workouts, foods, measurements, settings.weeklyTrainingTarget, settings.proteinTarget, settings.calorieTarget)
+    val currentDay = remember(date) { LocalDate.parse(date) }
+    var browsingDay by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedDate = browsingDay ?: date
+    val selectedDay = remember(selectedDate) { LocalDate.parse(selectedDate) }
+    val nutrition = remember(foods, selectedDate) { foodDayMetrics(foods, selectedDate) }
+    fun dailyTotal(value: Double, missing: Int, goal: Int, unit: String): String {
+        val amount = nutritionTotal(value, nutrition.entryCount, missing)
+        return if (settings.nutritionGoalsConfirmed && goal > 0) "$amount / $goal $unit" else "$amount $unit"
     }
-    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-    val greeting = when { hour < 12 -> "Good morning."; hour < 18 -> "Good afternoon."; else -> "Good evening." }
+    val dayMeasurements = remember(measurements, selectedDate) { measurements.filter { it.measuredOn == selectedDate } }
+    val weighIn = dayMeasurements.firstNotNullOfOrNull { it.weightKg }
+    val previousWeight = remember(measurements, date) {
+        measurements.firstOrNull { it.measuredOn < date && it.weightKg != null }
+    }
+    val calories = dailyTotal(nutrition.calories, nutrition.missingCalories, settings.calorieTarget, "kcal")
+    val protein = dailyTotal(nutrition.proteinG, nutrition.missingProtein, settings.proteinTarget, "g")
+    val dayWorkouts = remember(workouts, selectedDate) { workouts.filter { it.performedOn == selectedDate } }
+    val weekStart = currentDay.minusDays(currentDay.dayOfWeek.value - 1L)
+    val completedByDay = remember(workouts, currentDay) { trainingDays(currentDay, workouts) }
+    val thisWeek = remember(completedByDay, weekStart) { completedByDay.filterKeys { it >= weekStart } }
+    val weekSets = thisWeek.values.sum()
+    val weeklyVolume = remember(workouts, currentDay) { weeklyVolumePoints(workouts, weekStart, currentDay) }
     var showMeasurement by remember { mutableStateOf(false) }
-    var showWorkout by rememberSaveable { mutableStateOf(false) }
-    val activeWorkout = workouts.filter { it.finishedAt == null }.maxByOrNull { it.createdAt }
-    val openTraining: () -> Unit = {
-        if (activeWorkout != null) onOpenWorkout(activeWorkout.id) else showWorkout = true
-    }
+    var showFood by remember { mutableStateOf(false) }
+    val activeWorkout = remember(workouts) { workouts.latestOpen() }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    val start = remember(settings.missionStartDate) { settings.missionStartDate.toDateOrNull() }
+    val end = remember(settings.missionEndDate) { settings.missionEndDate.toDateOrNull() }
+    val hasGoal = start != null && end != null && currentDay in start..end
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
+        contentPadding = PaddingValues(horizontal = JournalGutter, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            Text(greeting, fontSize = 38.sp, fontWeight = FontWeight.Light, lineHeight = 42.sp, letterSpacing = (-0.6).sp)
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = openTraining, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(8.dp)) {
-                    Icon(Icons.Outlined.FitnessCenter, null, Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (activeWorkout == null) "Start workout" else "Resume workout")
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickLogButton("Log food") { onNavigate(Destination.Food.route) }
-                    QuickLogButton("Measurement") { showMeasurement = true }
-                }
+            JournalWeek(currentDay, selectedDay, completedByDay.keys) { day ->
+                browsingDay = day.toString().takeUnless { it == date }
             }
         }
         item {
-            val start = runCatching { LocalDate.parse(settings.missionStartDate) }.getOrNull()
-            val end = runCatching { LocalDate.parse(settings.missionEndDate) }.getOrNull()
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (selectedDate == date) {
+                    val last = if (dayWorkouts.isEmpty() && activeWorkout == null) {
+                        workouts.firstOrNull { it.performedOn < date && it.finishedAt != null && it.setCount > 0 }
+                    } else null
+                    val detail = activeWorkout?.let {
+                        val started = if (it.performedOn == date) "" else "${it.performedOn.journalDate(currentDay)} · "
+                        started + if (it.setCount == 0) "Session started" else trainingTotal(it.setCount, it.volumeKg, settings)
+                    }
+                    TrainingHighlights(
+                        title = when {
+                            activeWorkout != null -> activeWorkout.name?.takeIf { it.isNotBlank() } ?: "In progress"
+                            dayWorkouts.any { it.setCount > 0 } -> "Session logged"
+                            else -> "Let’s\nlift."
+                        },
+                        detail = detail,
+                        resume = activeWorkout != null,
+                    ) {
+                        if (activeWorkout != null) onOpenWorkout(activeWorkout.id) else showPicker = true
+                    }
+                    Column {
+                        TrainingCalendarLink(currentDay, completedByDay, compact = true) { onNavigate("calendar") }
+                        if (last != null) {
+                            Row(Modifier.fillMaxWidth().clip(JournalControl).clickable(onClick = hapticClick { onOpenWorkout(last.id) })
+                                .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Last session · ${last.performedOn.journalDate(currentDay)} · ${trainingTotal(last.setCount, last.volumeKg, settings)}",
+                                    Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                                Icon(Icons.Outlined.ArrowOutward, "Open last session", Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                    JournalHeading("Daily log", if (last == null) Modifier.padding(top = 16.dp, bottom = 4.dp) else Modifier)
+                } else if (dayWorkouts.isEmpty() && nutrition.entryCount == 0 && dayMeasurements.isEmpty()) {
+                    EmptyJournal(Icons.Outlined.CalendarMonth, "No entries", "Select another day to review your log.")
+                }
+                if (selectedDate == date) {
+                    val foodSummary = when {
+                        nutrition.entryCount == 0 && settings.nutritionGoalsConfirmed &&
+                            settings.calorieTarget > 0 && settings.proteinTarget > 0 ->
+                            "Goal · ${settings.calorieTarget} kcal · ${settings.proteinTarget} g protein"
+                        nutrition.entryCount == 0 -> "No meals logged"
+                        nutrition.missingCalories == nutrition.entryCount && nutrition.missingProtein == nutrition.entryCount ->
+                            if (nutrition.entryCount == 1) "1 entry" else "${nutrition.entryCount} entries"
+                        nutrition.missingCalories == 0 && nutrition.missingProtein == 0 &&
+                            nutrition.missingCarbs == 0 && nutrition.missingFat == 0 ->
+                            "$calories · $protein protein\n${nutrition.carbsG.pretty()} g carbs · ${nutrition.fatG.pretty()} g fat"
+                        else -> "$calories · $protein protein"
+                    }
+                    DailyActions(foodSummary, measurementSummary(currentDay, dayMeasurements, previousWeight, settings),
+                        onFood = { showFood = true }, onMeasure = { showMeasurement = true })
+                }
+                if (dayWorkouts.size > 1) {
+                    val total = trainingTotal(dayWorkouts.sumOf { it.setCount }, dayWorkouts.sumOf { it.volumeKg }, settings)
+                    Text("${dayWorkouts.size} sessions · $total", style = MaterialTheme.typography.titleMedium)
+                }
+                dayWorkouts.filterNot { selectedDate == date && it.id == activeWorkout?.id }.forEach { workout ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClick = hapticClick { onOpenWorkout(workout.id) }).padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(workout.name ?: "Workout", style = MaterialTheme.typography.titleLarge)
+                            Text(trainingTotal(workout.setCount, workout.volumeKg, settings),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.Outlined.ArrowOutward, "Open workout", Modifier.size(20.dp))
+                    }
+                }
+                if (selectedDate != date) {
+                    if (nutrition.entryCount > 0) {
+                        JournalMetric("Protein", protein, Icons.Outlined.Restaurant)
+                        JournalMetric("Energy", calories, Icons.Outlined.LocalFireDepartment)
+                    }
+                    weighIn?.let { JournalMetric("Weigh-in", "${it.displayWeight(settings).pretty()} ${settings.weightUnit}", Icons.Outlined.Scale) }
+                    if (weighIn == null && dayMeasurements.isNotEmpty()) Text("Measurement recorded")
+                    TextButton(onClick = hapticClick { browsingDay = null }) { Text("Back to today") }
+                }
+            }
+        }
+        if (selectedDate != date) return@LazyColumn
+        if (weekSets > 0 || hasGoal) item {
+            val days = thisWeek.size
+            val dayLabel = if (days == 1) "1 training day" else "$days training days"
+            val total = trainingTotal(weekSets, weeklyVolume.last().value, settings)
+            WeekSummary(
+                days = days,
+                summary = if (days > 0) "$dayLabel · $total" else null,
+                target = settings.weeklyTrainingTarget.takeIf { hasGoal && it > 0 },
+                onClick = { onNavigate("calendar") },
+            )
+        }
+        if (start != null && end != null) item {
+            val weeklyScore = remember(currentDay, workouts, foods, measurements, settings) {
+                weeklyScore(currentDay, workouts, foods, measurements, settings.weeklyTrainingTarget, settings.proteinTarget, settings.calorieTarget)
+            }
             JournalCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("4 MONTH MISSION", fontSize = 10.sp, letterSpacing = 1.5.sp, color = MaterialTheme.colorScheme.secondary)
+                        Text("Training goal", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
                         Text(
-                            if (start != null && end != null) "Week ${(ChronoUnit.WEEKS.between(start, LocalDate.parse(date)) + 1).coerceAtLeast(1)} / ${(ChronoUnit.WEEKS.between(start, end) + 1).coerceAtLeast(1)}" else "Set your goal and dates",
+                            "Week ${(ChronoUnit.WEEKS.between(start, currentDay) + 1).coerceAtLeast(1)} / ${(ChronoUnit.WEEKS.between(start, end) + 1).coerceAtLeast(1)}",
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    TextButton(onClick = { onNavigate("settings") }) { Text(if (start == null || end == null) "Set up" else "Edit") }
+                    TextButton(onClick = { onNavigate("settings") }) { Text("Edit") }
                 }
-                if (start != null && end != null) {
-                    val currentWeight = measurements.firstOrNull { it.weightKg != null }?.weightKg
-                    Text(
-                        listOfNotNull(
-                            currentWeight?.displayWeight(settings)?.let { "${it.pretty()} ${settings.weightUnit}" },
-                            settings.goalWeightKg?.displayWeight(settings)?.let { "→ ${it.pretty()} ${settings.weightUnit}" },
-                        ).joinToString("  ").ifBlank { "Add a weigh-in to start the trend" },
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Light,
-                    )
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("This week", Modifier.weight(1f), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("${weeklyScore.score}/100", fontSize = 20.sp)
-                    }
-                    LinearProgressIndicator(progress = { weeklyScore.score / 100f }, modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondary)
-                    Text(
-                        "Training ${weeklyScore.trainingDone}/${weeklyScore.trainingTarget}  ·  Protein ${weeklyScore.proteinDays}/${weeklyScore.daysElapsed}  ·  Calories ${weeklyScore.calorieDays}/${weeklyScore.daysElapsed}",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    weeklyScore.weeklyWeightChangeKg?.let { change ->
-                        val status = if (change in -0.35..-0.15) "Ideal cut rate" else if (change < -0.35) "Losing quickly" else "Weight trend ${if (change >= 0) "+" else ""}${change.pretty()} kg/week"
-                        Text(if (status.startsWith("Weight trend")) "Weight trend ${if (change >= 0) "+" else ""}${change.displayWeight(settings).pretty()} ${settings.weightUnit}/week" else status, fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
-                    }
+                val currentWeight = weighIn ?: previousWeight?.weightKg
+                Text(
+                    listOfNotNull(
+                        currentWeight?.displayWeight(settings)?.let { "${it.pretty()} ${settings.weightUnit}" },
+                        settings.goalWeightKg?.displayWeight(settings)?.let { "→ ${it.pretty()} ${settings.weightUnit}" },
+                    ).joinToString("  ").ifBlank { "Add a weigh-in to start the trend" },
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Light,
+                )
+                if (settings.nutritionGoalsConfirmed) Text(
+                    "Protein ${weeklyScore.proteinDays}/${weeklyScore.daysElapsed}  ·  Calories ${weeklyScore.calorieDays}/${weeklyScore.daysElapsed}",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                weeklyScore.weeklyWeightChangeKg?.let { change ->
+                    Text("Weight trend ${if (change > 0) "+" else ""}${change.displayWeight(settings).pretty()} ${settings.weightUnit}/week",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-        item {
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Outlined.FitnessCenter, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("Training", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Spacer(Modifier.height(14.dp))
-                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(volume.displayWeight(settings).pretty(), fontSize = 44.sp, fontWeight = FontWeight.Light, lineHeight = 48.sp)
-                                Text("${settings.weightUnit} moved", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 7.dp))
-                            }
-                            if (todayWorkouts.isNotEmpty()) Text("${todayWorkouts.size} session${if (todayWorkouts.size == 1) "" else "s"} today", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        TextButton(onClick = { onNavigate(Destination.Workouts.route) }) { Text("History") }
-                    }
-            }
-        }
-        item {
+        if (weeklyVolume.any { it.value > 0 }) item {
             JournalCard {
-                Text("Weekly volume", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (weeklyVolume.any { it.value > 0 }) {
-                    Text("${weeklyVolume.last().value.pretty()} kg this week", fontSize = 13.sp)
-                    VolumeBarChart(weeklyVolume, Modifier.padding(top = 6.dp))
-                } else {
-                    Text("No tonnage logged yet", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Log weighted sets to build your weekly trend.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                JournalHeading("Weekly volume (${settings.weightUnit})")
+                VolumeBarChart(weeklyVolume, Modifier.padding(top = 6.dp))
             }
         }
         if (weeklyMuscleSets.isNotEmpty()) item {
             JournalCard {
-                Text("Muscles this week", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                JournalHeading("Muscles this week")
                 val maxVolume = weeklyMuscleSets.maxOf { it.volumeKg }.coerceAtLeast(1.0)
                 weeklyMuscleSets.forEach { entry ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -753,177 +821,178 @@ private fun HomeScreen(viewModel: AppViewModel, onNavigate: (String) -> Unit, se
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("${entry.volumeKg.pretty()} kg", fontSize = 12.sp)
-                            Text("${entry.setCount} sets", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${entry.volumeKg.displayWeight(settings).pretty()} ${settings.weightUnit}", fontSize = 12.sp)
+                            Text("${entry.setCount.setCountLabel()}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
         }
-        item {
-            JournalCard {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Outlined.Restaurant, null, Modifier.size(17.dp))
-                        Text("Nutrition", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    IconButton(onClick = { onNavigate(Destination.Food.route) }) { Icon(Icons.Outlined.ArrowOutward, "Open food") }
-                }
-                if (todayFoods.isEmpty()) {
-                    Text("—", fontSize = 30.sp)
-                    Text("Nothing logged yet", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        MetricInline(calories, "kcal")
-                        Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)))
-                        MetricInline(protein, "g protein")
-                    }
-                    Text(
-                        "$calories${if (settings.nutritionGoalsConfirmed && settings.calorieTarget > 0) " / ${settings.calorieTarget}" else ""} kcal · " +
-                            "$protein${if (settings.nutritionGoalsConfirmed && settings.proteinTarget > 0) " / ${settings.proteinTarget}" else ""}g protein",
-                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        item {
-            JournalCard {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Outlined.Scale, null, Modifier.size(17.dp))
-                        Text("Body weight", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    IconButton(onClick = { onNavigate(Destination.Body.route) }) { Icon(Icons.Outlined.ArrowOutward, "Open body") }
-                }
-                val latestWeight = measurements.firstOrNull { it.weightKg != null }?.weightKg
-                Text(latestWeight?.displayWeight(settings)?.pretty() ?: "—", fontSize = 30.sp)
-                Text(if (latestWeight == null) "No weigh-ins yet" else "${settings.weightUnit} · latest reading", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
     }
-    if (showWorkout) WorkoutDialog(onDismiss = { showWorkout = false }) { value ->
-        showWorkout = false
-        viewModel.addWorkout(value, onCreated = onOpenWorkout)
+    if (showPicker) WorkoutStarter(viewModel, onOpenWorkout, onDismiss = { showPicker = false })
+    if (showFood) {
+        FoodDialog(product = null, initialDate = date, onDismiss = { showFood = false }) { food, save ->
+            viewModel.addFood(food, save)
+            showFood = false
+        }
     }
     if (showMeasurement) {
+        val haptics = LocalHapticFeedback.current
         MeasurementDialog(settings, onDismiss = { showMeasurement = false }) {
-            viewModel.addMeasurement(it)
+            viewModel.addMeasurement(it) { haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
             showMeasurement = false
         }
     }
 }
 
-private fun weeklyVolumePoints(workouts: List<WorkoutSummary>): List<ChartPoint> {
-    val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    val labeler = SimpleDateFormat("d MMM", Locale.US)
-    val current = java.util.Calendar.getInstance().apply {
-        firstDayOfWeek = java.util.Calendar.MONDAY
-        set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.MONDAY)
-        set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
-        add(java.util.Calendar.WEEK_OF_YEAR, -5)
+@Composable
+private fun WorkoutStarter(viewModel: AppViewModel, onOpenWorkout: (Long) -> Unit, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var showWorkout by rememberSaveable { mutableStateOf(false) }
+    var starting by remember { mutableStateOf(false) }
+    var startError by remember { mutableStateOf<String?>(null) }
+    val startWith: (ExerciseEntity) -> Unit = { exercise ->
+        if (!starting) {
+            starting = true
+            startError = null
+            scope.launch(Dispatchers.Main.immediate) {
+                val workoutId = try {
+                    viewModel.startOneSet(exercise.id, today())
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    startError = "Couldn’t start this session. Choose an exercise and try again."
+                    return@launch
+                } finally {
+                    starting = false
+                }
+                onDismiss()
+                onOpenWorkout(workoutId)
+            }
+        }
     }
-    return (0 until 6).map { offset ->
-        val start = current.clone() as java.util.Calendar
-        start.add(java.util.Calendar.WEEK_OF_YEAR, offset)
-        val end = start.clone() as java.util.Calendar
-        end.add(java.util.Calendar.DAY_OF_YEAR, 7)
-        ChartPoint(
-            label = labeler.format(start.time),
-            value = workouts.filter { workout -> parser.parse(workout.performedOn)?.let { !it.before(start.time) && it.before(end.time) } == true }.sumOf { it.volumeKg },
+
+    if (!showWorkout) {
+        val exercises by viewModel.exercises.collectAsStateWithLifecycle()
+        val recent by viewModel.recentExercises.collectAsStateWithLifecycle()
+        ExercisePickerDialog(
+            exercises = exercises,
+            recentExercises = recent,
+            onDismiss = onDismiss,
+            onSelected = startWith,
+            onToggleFavorite = { viewModel.toggleFavorite(it) },
+            onCreateExercise = { viewModel.findOrCreateExercise(it) },
+            onDeleteExercise = { viewModel.deleteExercise(it) },
+            onDeleted = {},
+            title = "Start with one set",
+            secondaryLabel = "Start a custom session",
+            onSecondary = { if (!starting) showWorkout = true },
+            error = startError,
+            forFirstSet = true,
         )
     }
+    if (showWorkout) WorkoutDialog(onDismiss = onDismiss) { value ->
+        onDismiss()
+        viewModel.addWorkout(value, onCreated = onOpenWorkout)
+    }
 }
 
-@Composable
-private fun MetricInline(value: String, unit: String) {
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(value, fontSize = 28.sp)
-        Text(unit, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
+private fun String.toDateOrNull(): LocalDate? = if (isBlank()) null else runCatching { LocalDate.parse(this) }.getOrNull()
+
+private fun List<WorkoutSummary>.latestOpen() = asSequence().filter { it.finishedAt == null }.maxByOrNull { it.createdAt }
+
+private fun weeklyVolumePoints(workouts: List<WorkoutSummary>, monday: LocalDate, today: LocalDate): List<ChartPoint> {
+    return (5L downTo 0L).map { offset ->
+        val start = monday.minusWeeks(offset)
+        val days = start.toString()..minOf(today, start.plusDays(6)).toString()
+        ChartPoint(formatDateShort(start.toString()), workouts.sumOf { if (it.performedOn in days) it.volumeKg else 0.0 })
     }
 }
 
 @Composable
-private fun QuickLogButton(label: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
-    ) { Icon(Icons.Outlined.Add, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.secondary); Spacer(Modifier.width(5.dp)); Text(label, fontSize = 13.sp) }
+private fun JournalMetric(label: String, value: String, icon: ImageVector) {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.titleMedium)
+    }
 }
 
 @Composable
 private fun WorkoutsScreen(
     viewModel: AppViewModel,
+    settings: AppSettings,
     onOpenWorkout: (Long) -> Unit,
     onTemplates: () -> Unit,
     onRecords: () -> Unit,
     onCalendar: () -> Unit,
 ) {
     val workouts by viewModel.workouts.collectAsStateWithLifecycle()
-    var showAdd by remember { mutableStateOf(false) }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Long?>(null) }
-    Page(
-        "Training",
-        "Workouts",
-        "Each session holds the sets you logged that day.",
-        action = { HeaderAddButton("Start workout") { showAdd = true } },
-        showHeader = false,
+    var showCustom by rememberSaveable { mutableStateOf(false) }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = JournalGutter, vertical = 12.dp),
     ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("LIBRARY", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                WorkoutMenuRow("Templates", "Reusable training plans", onTemplates)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-                WorkoutMenuRow("Personal records", "Best weight by exercise", onRecords)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
-                WorkoutMenuRow("Calendar", "Monthly training history", onCalendar)
-            }
-            Text("RECENT SESSIONS", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (workouts.isEmpty()) EmptyState("No workouts yet", "Log your first training session.")
-            workouts.forEachIndexed { index, workout ->
-                Column(Modifier.fillMaxWidth().clickable { onOpenWorkout(workout.id) }.padding(vertical = 8.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(workout.name ?: "Workout")
-                            Text(formatDateForDisplay(workout.performedOn), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                            if (workout.finishedAt == null) Text("In progress · Resume", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium)
-                        }
-                        IconButton(onClick = { pendingDelete = workout.id }) {
-                            Icon(Icons.Outlined.Delete, "Delete workout")
-                        }
-                    }
-                    Text(
-                        buildString {
-                            append("${workout.setCount} sets  ·  ${workout.volumeKg.pretty()} kg volume")
-                            workout.finishedAt?.let { append("  ·  ${((it - workout.createdAt).coerceAtLeast(0) / 1_000).compactDuration()}") }
-                        },
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                ClubTitle("Training log", R.drawable.jimvro_plate)
+                val active = remember(workouts) { workouts.latestOpen() }
+                JournalAction(if (active == null) "Start workout" else "Resume workout", Modifier.fillMaxWidth(), Icons.Filled.PlayArrow) {
+                    if (active == null) showAdd = true else onOpenWorkout(active.id)
                 }
-                if (index < workouts.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
+                if (active != null) TextButton(onClick = { showCustom = true }) { Text("Start a custom session") }
+                JournalGroup {
+                    JournalLink("Templates", Icons.AutoMirrored.Outlined.ViewList, onClick = onTemplates)
+                    JournalDivider()
+                    JournalLink("Personal records", Icons.Outlined.EmojiEvents, onClick = onRecords)
+                }
+                val today = LocalDate.now()
+                val days = remember(workouts, today) { trainingDays(today, workouts) }
+                TrainingCalendarLink(today, days, onClick = onCalendar)
+                JournalHeading("Recent sessions", Modifier.padding(top = 8.dp))
+                if (workouts.isEmpty()) EmptyJournal(Icons.Outlined.FitnessCenter, "No sessions logged",
+                    "Start a workout to track sets, reps and weight.")
             }
-    }
-    if (showAdd) WorkoutDialog(onDismiss = { showAdd = false }) { workout ->
-        viewModel.addWorkout(workout, onCreated = onOpenWorkout)
-        showAdd = false
-    }
-    pendingDelete?.let { id -> ConfirmDeleteDialog("Delete workout?", "Sets in this workout will also be removed.", { pendingDelete = null }) { viewModel.deleteWorkout(id); pendingDelete = null } }
-}
-
-@Composable
-private fun WorkoutMenuRow(title: String, subtitle: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(Icons.Outlined.ArrowOutward, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        items(workouts, key = { it.id }) { workout ->
+            val sessionDay = remember(workout.performedOn) { runCatching { LocalDate.parse(workout.performedOn) }.getOrNull() }
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpenWorkout(workout.id) }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                sessionDay?.let { day ->
+                    Column(Modifier.widthIn(min = 42.dp).padding(vertical = 4.dp)) {
+                        Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.headlineMedium)
+                        Text(day.format(DateTimeFormatter.ofPattern("MMM", LocalConfiguration.current.locales[0])), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(workout.name ?: "Workout", style = MaterialTheme.typography.titleMedium)
+                    if (sessionDay == null || sessionDay.year != LocalDate.now().year) {
+                        Text(formatDateForDisplay(workout.performedOn), style = MaterialTheme.typography.bodySmall)
+                    }
+                    val duration = workout.finishedAt?.let { ((it - workout.createdAt).coerceAtLeast(0) / 1_000).compactDuration() }
+                    Text(listOfNotNull(workout.setCount.setCountLabel(),
+                        "${workout.volumeKg.displayWeight(settings).pretty()} ${settings.weightUnit}", duration).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (workout.finishedAt == null) Text("In progress · Resume", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                }
+                IconButton(onClick = { pendingDelete = workout.id }) {
+                    Icon(Icons.Outlined.Delete, "Delete workout", Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
     }
+    if (showCustom) WorkoutDialog(onDismiss = { showCustom = false }) { workout ->
+        showCustom = false
+        viewModel.addWorkout(workout, onCreated = onOpenWorkout)
+    }
+    if (showAdd) WorkoutStarter(viewModel, onOpenWorkout, onDismiss = { showAdd = false })
+    pendingDelete?.let { id -> ConfirmDeleteDialog("Delete workout?", "Sets in this workout will also be removed.", { pendingDelete = null }) { viewModel.deleteWorkout(id); pendingDelete = null } }
 }
 
 @Composable
@@ -1042,129 +1111,74 @@ private fun BodyScreen(viewModel: AppViewModel, settings: AppSettings) {
         Unit
     }
     Page(
-        "Measurements",
-        "Body",
-        "Weight, body fat, and tape measurements over time.",
-        action = {
-            TextButton(onClick = { inBodyImportLauncher.launch(arrayOf("text/csv", "text/comma-separated-values")) }) { Text("Import InBody") }
-            HeaderAddButton("Add") { showAdd = true }
-        },
-        showHeader = false,
+        "",
+        "Body journal",
+        "",
+        artwork = R.drawable.jimvro_body,
     ) {
-        importMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        if (!photosUnlocked) {
-            Row(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Outlined.Lock, null, tint = MaterialTheme.colorScheme.secondary)
-                Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                    Text("Progress photos", style = MaterialTheme.typography.titleMedium)
-                    Text("Locked", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = unlockPhotos) { Text("Unlock") }
-                photoAuthError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        JournalAction("Add measurement", Modifier.fillMaxWidth()) { showAdd = true }
+        val lastWeighIn = measurements.firstOrNull { it.weightKg != null }
+        if (lastWeighIn?.weightKg == null) {
+            EmptyJournal(Icons.Outlined.Scale, "No weigh-ins", "Add your weight to start tracking changes over time.")
+        } else Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, JournalPanel).padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Last weigh-in · ${formatDateForDisplay(lastWeighIn.measuredOn)}",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${lastWeighIn.weightKg.displayWeight(settings).pretty()} ${settings.weightUnit}",
+                    style = MaterialTheme.typography.displaySmall)
             }
-        } else {
-            Text("PROGRESS PHOTOS", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            photoError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-            if (progressPhotos.isEmpty()) {
-                Column(
-                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text("Build a visual timeline", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Use the same pose, distance, and lighting every few weeks. Photos stay private on this device.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Button(onClick = launchPhotoPicker) { Icon(Icons.Outlined.Add, null); Text("Add first photo") }
-                }
-            } else {
-                val latestPhoto = progressPhotos.first()
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Latest", style = MaterialTheme.typography.titleMedium)
-                        Text(formatDateForDisplay(latestPhoto.capturedOn), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    TextButton(onClick = launchPhotoPicker) { Icon(Icons.Outlined.Add, null); Text("Add") }
-                }
-                StoredProgressPhoto(
-                    latestPhoto,
-                    Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(12.dp)).clickable { selectedPhoto = latestPhoto },
-                    maxWidth = 1200,
-                    maxHeight = 1280,
-                    revision = photoRevision,
-                )
-                latestPhoto.notes?.takeIf(String::isNotBlank)?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                val comparablePoses = progressPhotoPoses.filter { pose -> progressPhotos.count { it.poseLabel() == pose } >= 2 }
-                if (comparablePoses.isNotEmpty()) {
-                    val selectedComparisonPose = comparisonPose?.takeIf { it in comparablePoses } ?: comparablePoses.first()
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        comparablePoses.forEach { pose ->
-                            FilterChip(selected = selectedComparisonPose == pose, onClick = { comparisonPose = pose }, label = { Text(pose) })
-                        }
-                    }
-                    Button(onClick = { comparisonPose = selectedComparisonPose; comparePhotos = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Compare ${selectedComparisonPose.lowercase()} photos")
-                    }
-                } else {
-                    Text("Add two photos with the same pose to compare them.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text("TIMELINE", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    progressPhotos.forEach { photo ->
-                        ProgressPhotoCard(photo, photoRevision) { selectedPhoto = photo }
-                    }
+            if (lastWeighIn.id == measurements.firstOrNull()?.id) {
+                IconButton(onClick = { pendingMeasurement = lastWeighIn }) {
+                    Icon(Icons.Outlined.Delete, "Delete latest measurement", Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-        if (measurements.isEmpty()) {
-            EmptyState("No measurements yet", "Add a weigh-in to start your trend.")
-        } else {
+        if (measurements.isNotEmpty()) {
             val latest = measurements.first()
-            val trendPoints = remember(measurements, selectedTrend, settings) { bodyTrendPoints(measurements, selectedTrend, settings) }
-            Row(
+            val trends = remember(measurements, settings) {
+                listOf("Weight", "Body fat", "Muscle", "Fat mass", "Waist", "Arms", "Thighs")
+                    .associateWith { bodyTrendPoints(measurements, it, settings) }.filterValues { it.size >= 2 }
+            }
+            val metric = selectedTrend.takeIf { it in trends } ?: trends.keys.firstOrNull()
+            if (trends.size > 1) Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                listOf("Weight", "Body fat", "Muscle", "Fat mass", "Waist", "Arms", "Thighs").forEach { metric ->
-                    FilterChip(selected = selectedTrend == metric, onClick = { selectedTrend = metric }, label = { Text(metric) })
+                trends.keys.forEach { name ->
+                    FilterChip(selected = metric == name, onClick = { selectedTrend = name }, label = { Text(name) })
                 }
             }
-            if (trendPoints.size >= 2) {
+            if (metric != null) {
+                val trendPoints = trends.getValue(metric)
                 Column(
-                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp)).padding(18.dp),
+                    Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text("$selectedTrend trend", fontSize = 13.sp)
+                    Text("$metric trend", fontSize = 13.sp)
                     LineTrendChart(trendPoints)
                     val delta = trendPoints.last().value - trendPoints.first().value
                     Text("${if (delta > 0) "+" else ""}${delta.pretty()} across ${trendPoints.size} readings", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Column(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp)).padding(18.dp),
+                Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (latest.id != lastWeighIn?.id) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("LATEST", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.secondary)
+                        Text("Latest", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                         Text(formatDateForDisplay(latest.measuredOn), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(onClick = { pendingMeasurement = latest }, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = { pendingMeasurement = latest }, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Outlined.Delete, "Delete latest measurement", Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    BodyStat(latest.weightKg?.displayWeight(settings)?.pretty() ?: "—", settings.weightUnit, "Weight", Modifier.weight(1f))
-                    BodyStat(latest.bodyFatPct?.pretty() ?: "—", "%", "Body fat", Modifier.weight(1f))
-                    BodyStat(latest.waistCm?.displayLength(settings)?.pretty() ?: "—", settings.lengthUnit, "Waist", Modifier.weight(1f))
+                if (latest.bodyFatPct != null || latest.waistCm != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    latest.bodyFatPct?.let { BodyStat(it.pretty(), "%", "Body fat", Modifier.weight(1f)) }
+                    latest.waistCm?.let { BodyStat(it.displayLength(settings).pretty(), settings.lengthUnit, "Waist", Modifier.weight(1f)) }
                 }
-                if (listOf(latest.skeletalMuscleKg, latest.bodyFatMassKg, latest.basalMetabolicRateKcal, latest.visceralFatLevel).any { it != null }) {
+                if (listOf(latest.skeletalMuscleKg, latest.bodyFatMassKg, latest.basalMetabolicRateKcal, latest.visceralFatLevel, latest.inBodyScore).any { it != null }) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
                     Text(
                         listOfNotNull(
@@ -1192,7 +1206,7 @@ private fun BodyScreen(viewModel: AppViewModel, settings: AppSettings) {
             }
 
             if (measurements.size > 1) {
-                Text("HISTORY", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("History", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Column {
                     val history = measurements.drop(1).let { if (showFullHistory) it else it.take(4) }
                     history.forEachIndexed { index, measurement ->
@@ -1232,10 +1246,82 @@ private fun BodyScreen(viewModel: AppViewModel, settings: AppSettings) {
                 }
             }
         }
+        importMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (photosUnlocked) {
+            Text("Progress photos", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            photoError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            if (progressPhotos.isEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        "Photos are stored on this device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(onClick = launchPhotoPicker) { Icon(Icons.Outlined.Add, null); Text("Add first photo") }
+                }
+            } else {
+                val latestPhoto = progressPhotos.first()
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Latest", style = MaterialTheme.typography.titleMedium)
+                        Text(formatDateForDisplay(latestPhoto.capturedOn), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = launchPhotoPicker) { Icon(Icons.Outlined.Add, null); Text("Add") }
+                }
+                StoredProgressPhoto(
+                    latestPhoto,
+                    Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(12.dp)).clickable { selectedPhoto = latestPhoto },
+                    maxWidth = 1200,
+                    maxHeight = 1280,
+                    revision = photoRevision,
+                )
+                latestPhoto.notes?.takeIf(String::isNotBlank)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                val comparablePoses = progressPhotoPoses.filter { pose -> progressPhotos.count { it.poseLabel() == pose } >= 2 }
+                if (comparablePoses.isNotEmpty()) {
+                    val selectedComparisonPose = comparisonPose?.takeIf { it in comparablePoses } ?: comparablePoses.first()
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        comparablePoses.forEach { pose ->
+                            FilterChip(selected = selectedComparisonPose == pose, onClick = { comparisonPose = pose }, label = { Text(pose) })
+                        }
+                    }
+                    Button(onClick = { comparisonPose = selectedComparisonPose; comparePhotos = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Compare ${selectedComparisonPose.lowercase()} photos")
+                    }
+                } else {
+                    Text("Add two photos with the same pose to compare them.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text("Timeline", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    progressPhotos.forEach { photo ->
+                        ProgressPhotoCard(photo, photoRevision) { selectedPhoto = photo }
+                    }
+                }
+            }
+        }
+        JournalGroup {
+            if (!photosUnlocked) {
+                JournalLink("Progress photos", Icons.Outlined.Lock, "Locked", actionLabel = "Unlock", onClick = unlockPhotos)
+                JournalDivider()
+            }
+            JournalLink("Import InBody", Icons.Outlined.FileUpload, "Choose a CSV file") {
+                inBodyImportLauncher.launch(arrayOf("text/csv", "text/comma-separated-values"))
+            }
+        }
+        if (!photosUnlocked) photoAuthError?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
     }
-    if (showAdd) MeasurementDialog(settings, onDismiss = { showAdd = false }) {
-        viewModel.addMeasurement(it)
-        showAdd = false
+    if (showAdd) {
+        val haptics = LocalHapticFeedback.current
+        MeasurementDialog(settings, onDismiss = { showAdd = false }) {
+            viewModel.addMeasurement(it) { haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
+            showAdd = false
+        }
     }
     if (photosUnlocked) {
         pendingPhotoPath?.let { path ->
@@ -1445,7 +1531,7 @@ private fun ProgressPhotoComparison(first: ProgressPhotoEntity, latest: Progress
                 }
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ComparisonPhoto("FIRST", first, revision, Modifier.weight(1f))
-                    ComparisonPhoto("LATEST", latest, revision, Modifier.weight(1f))
+                    ComparisonPhoto("Latest", latest, revision, Modifier.weight(1f))
                 }
                 Text("Best compared with matching pose, distance, and lighting.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -1602,7 +1688,7 @@ private fun FoodCaptureButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = 48.dp),
+        modifier = modifier.heightIn(min = 52.dp),
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -1619,7 +1705,8 @@ private fun FoodCaptureButton(
 }
 
 @Composable
-private fun FoodAdvice(guide: NutritionGuidance, goalName: String) {
+private fun FoodAdvice(guide: NutritionGuidance) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val mealAmounts = listOfNotNull(
         guide.nextMealCalories?.let { "$it kcal" },
         guide.nextMealProteinG?.let { "$it g protein" },
@@ -1627,38 +1714,42 @@ private fun FoodAdvice(guide: NutritionGuidance, goalName: String) {
     if (mealAmounts.isEmpty() && guide.mealsLeft > 0 && !guide.incompleteLog &&
         guide.caloriesLeft != 0 && guide.proteinLeftG != 0) return
 
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val goal = NutritionGoal.entries.firstOrNull { it.name.equals(goalName, ignoreCase = true) }
-        Text(goal?.let { "${it.label} food guide" } ?: "Food guide", style = MaterialTheme.typography.titleSmall)
+    Column(Modifier.fillMaxWidth().animateContentSize(tween(FeedbackMotionMillis)), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+            Text(if (expanded) "Hide meal guidance" else "Meal guidance", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.width(4.dp))
+            Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null)
+        }
+        if (!expanded) return@Column
         when {
             mealAmounts.isNotEmpty() && !guide.hasLoggedFood -> Text(
-                "Starting point from your daily goals: about $mealAmounts per meal. Log food to tailor this.",
+                "Per meal · $mealAmounts",
                 style = MaterialTheme.typography.bodySmall,
             )
             mealAmounts.isNotEmpty() -> Text(
-                "About $mealAmounts for your next meal, based on what you've logged.",
+                "Next meal · $mealAmounts",
                 style = MaterialTheme.typography.bodySmall,
             )
             guide.mealsLeft == 0 -> Text(
-                "No next-meal suggestion after your meal times. You can still log food you ate.",
+                "No remaining meal times today.",
                 style = MaterialTheme.typography.bodySmall,
             )
             guide.caloriesLeft == 0 && (guide.proteinLeftG ?: 0) > 0 -> Text(
-                "Calorie goal already logged; no extra meal suggested to catch up on protein.",
+                "Daily calorie goal reached.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            !guide.incompleteLog -> Text("Today's logged goals are met.", style = MaterialTheme.typography.bodySmall)
+            !guide.incompleteLog -> Text("Daily goals reached.", style = MaterialTheme.typography.bodySmall)
         }
         guide.foodIdea?.let { idea ->
             val portions = idea.portions.pretty()
             Text(
-                "Saved idea: $portions × ${idea.name} (${idea.calories} kcal · ${idea.proteinG} g protein).",
+                "$portions × ${idea.name} · ${idea.calories} kcal · ${idea.proteinG} g protein",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         if (guide.incompleteLog) Text(
-            "Some entries are missing nutrition values; fill them in for a fuller guide.",
+            "Based on entries with nutrition values.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1705,15 +1796,6 @@ private fun FoodScreen(viewModel: AppViewModel, settings: AppSettings, onOpenNut
     var editingSavedFood by remember { mutableStateOf<SavedFoodEntity?>(null) }
     val activity = LocalActivity.current ?: return
     val context = LocalContext.current
-    val preferences = remember(context) { context.getSharedPreferences("jimvro_settings", Context.MODE_PRIVATE) }
-    var onboardingSeen by remember { mutableStateOf(preferences.getBoolean("nutrition_plan_onboarding_seen", false)) }
-    LaunchedEffect(settings.nutritionGoalsConfirmed) {
-        if (!settings.nutritionGoalsConfirmed && !onboardingSeen) {
-            onboardingSeen = true
-            preferences.edit().putBoolean("nutrition_plan_onboarding_seen", true).apply()
-            onOpenNutritionPlan()
-        }
-    }
     val scope = rememberCoroutineScope()
     val scanner = remember {
         val options = GmsBarcodeScannerOptions.Builder()
@@ -1790,56 +1872,34 @@ private fun FoodScreen(viewModel: AppViewModel, settings: AppSettings, onOpenNut
 
     Box(Modifier.fillMaxSize()) {
     Page(
-        "Nutrition",
-        "Food",
-        "Tap a regular food once, or add something new.",
-        action = { HeaderAddButton("Log food") { showAdd = true } },
-        showHeader = false,
+        "",
+        "Food diary",
+        "",
+        artwork = R.drawable.jimvro_food,
     ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FoodDaySelector(selectedDate, currentDate) { selectedDate = it }
-                Row(Modifier.fillMaxWidth()) {
-                    Text(if (selectedDate == currentDate) "Today" else "Daily totals", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        if (settings.nutritionGoalsConfirmed && settings.calorieTarget > 0) "$calorieLabel / ${settings.calorieTarget} kcal"
-                        else "$calorieLabel kcal logged",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (settings.nutritionGoalsConfirmed && settings.calorieTarget > 0) LinearProgressIndicator(progress = { (dayMetrics.calories / settings.calorieTarget).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondary)
-                Row(Modifier.fillMaxWidth()) {
-                    Text("Protein", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                    Text(
-                        if (settings.nutritionGoalsConfirmed && settings.proteinTarget > 0) "$proteinLabel / ${settings.proteinTarget} g"
-                        else "$proteinLabel g logged",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (settings.nutritionGoalsConfirmed && settings.proteinTarget > 0) LinearProgressIndicator(progress = { (dayMetrics.proteinG / settings.proteinTarget).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FoodDaySelector(selectedDate, currentDate) { selectedDate = it }
+            if (dayEntries.isNotEmpty()) JournalCard(
+                Modifier.background(MaterialTheme.colorScheme.surface, JournalPanel).padding(16.dp)
+            ) {
+                val energyGoal = settings.calorieTarget.takeIf { settings.nutritionGoalsConfirmed && it > 0 }
+                val proteinGoal = settings.proteinTarget.takeIf { settings.nutritionGoalsConfirmed && it > 0 }
+                val energyFraction = energyGoal?.takeIf { dayMetrics.missingCalories < dayMetrics.entryCount }?.let { (dayMetrics.calories / it).toFloat() }
+                val proteinFraction = proteinGoal?.takeIf { dayMetrics.missingProtein < dayMetrics.entryCount }?.let { (dayMetrics.proteinG / it).toFloat() }
+                NutritionReading("Energy", energyGoal?.let { "$calorieLabel / $it kcal" } ?: "$calorieLabel kcal logged", energyFraction, Icons.Outlined.LocalFireDepartment)
+                NutritionReading("Protein", proteinGoal?.let { "$proteinLabel / $it g" } ?: "$proteinLabel g logged", proteinFraction, Icons.Outlined.Restaurant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     Text("Carbs ${nutritionTotal(dayMetrics.carbsG, dayMetrics.entryCount, dayMetrics.missingCarbs)} g", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Fat ${nutritionTotal(dayMetrics.fatG, dayMetrics.entryCount, dayMetrics.missingFat)} g", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (listOf(dayMetrics.missingCalories, dayMetrics.missingProtein, dayMetrics.missingCarbs, dayMetrics.missingFat).any { it > 0 }) {
-                    Text("Some values aren't entered. — means unknown; ≥ totals include entered values only.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("— unknown  ·  ≥ partial total", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (selectedDate != currentDate && settings.nutritionGoalsConfirmed) {
                     Text("Compared with your current goals", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            guide?.let { FoodAdvice(it, settings.nutritionGoal) }
-            if (selectedDate == currentDate && settings.nutritionGoal.isBlank()) {
-                Column {
-                    Text(
-                        if (settings.nutritionGoalsConfirmed) "Your saved goals are in use. Choose cut, recomp, or bulk for a guided starting point."
-                        else "Pick cut, recomp, or bulk to get a starting food plan.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    TextButton(onClick = onOpenNutritionPlan) { Text("Build a food plan") }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                JournalAction("Log food", Modifier.weight(1f)) { showAdd = true }
                 FoodCaptureButton(
                     label = "Barcode",
                     icon = Icons.Outlined.QrCodeScanner,
@@ -1860,7 +1920,7 @@ private fun FoodScreen(viewModel: AppViewModel, settings: AppSettings, onOpenNut
                             }
                             .addOnFailureListener { message = it.message ?: "Scanner unavailable" }
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.width(48.dp),
                     enabled = !lookingUpBarcode,
                     loading = lookingUpBarcode,
                 )
@@ -1869,7 +1929,7 @@ private fun FoodScreen(viewModel: AppViewModel, settings: AppSettings, onOpenNut
                     icon = Icons.Outlined.PhotoCamera,
                     onClick = launchFoodCamera,
                     enabled = !estimatingPhoto,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.width(48.dp),
                 )
                 FoodCaptureButton(
                     label = "Gallery",
@@ -1880,7 +1940,7 @@ private fun FoodScreen(viewModel: AppViewModel, settings: AppSettings, onOpenNut
                         }
                     },
                     enabled = !estimatingPhoto,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.width(48.dp),
                 )
             }
             if (estimatingPhoto) {
@@ -1892,9 +1952,11 @@ private fun FoodScreen(viewModel: AppViewModel, settings: AppSettings, onOpenNut
                 photoSetupNeeded = false
                 onOpenPhotoSettings()
             }) { Text("Set up photo estimates") }
+            if (dayEntries.isEmpty()) EmptyJournal(Icons.Outlined.Restaurant, "No meals logged",
+                "Log a meal or scan a barcode to see your daily totals.")
             if (savedFoods.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Quick add", style = MaterialTheme.typography.titleMedium)
+                    JournalHeading("Quick add")
                     savedFoods.forEach { saved ->
                         var optionsExpanded by remember(saved.id) { mutableStateOf(false) }
                         val summary = listOfNotNull(
@@ -1961,25 +2023,30 @@ private fun FoodScreen(viewModel: AppViewModel, settings: AppSettings, onOpenNut
                     }
                 }
             }
-            if (dayEntries.isEmpty()) {
-                EmptyState(
-                    if (selectedDate == currentDate) "No food logged today" else "No food logged for this day",
-                    "Add manually, scan a barcode, or estimate from a photo.",
-                )
-            } else {
-                Text(if (selectedDate == currentDate) "TODAY'S FOOD" else "FOOD ON THIS DAY", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                dayEntries.forEachIndexed { index, food ->
-                    Column(Modifier.fillMaxWidth().clickable { editingFood = food }.padding(vertical = 8.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(food.name)
-                            }
-                            Text(food.calories.knownNutrition()?.let { "${nutritionAmount(it)} kcal" } ?: "Calories not entered", style = MaterialTheme.typography.bodySmall)
-                            IconButton(onClick = { pendingFood = food }) { Icon(Icons.Outlined.Delete, "Delete food") }
+            if (dayEntries.isNotEmpty()) {
+                JournalHeading(if (selectedDate == currentDate) "Today's food" else "Meals on this day")
+                dayEntries.forEach { food ->
+                    Row(Modifier.fillMaxWidth().clip(JournalControl).clickable { editingFood = food }.heightIn(min = 60.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(food.name, style = MaterialTheme.typography.titleMedium)
+                            Text("P ${nutritionAmount(food.proteinG)} g  ·  C ${nutritionAmount(food.carbsG)} g  ·  F ${nutritionAmount(food.fatG)} g",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text("P ${nutritionAmount(food.proteinG)} g  ·  C ${nutritionAmount(food.carbsG)} g  ·  F ${nutritionAmount(food.fatG)} g", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(food.calories.knownNutrition()?.let { "${nutritionAmount(it)} kcal" } ?: "Calories not entered",
+                            style = MaterialTheme.typography.labelLarge)
+                        IconButton(onClick = { pendingFood = food }) {
+                            Icon(Icons.Outlined.Delete, "Delete food", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                    if (index < dayEntries.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
+                }
+            }
+
+            guide?.let { FoodAdvice(it) }
+            if (selectedDate == currentDate && settings.nutritionGoal.isBlank()) {
+                JournalGroup {
+                    JournalLink("Set up food plan", Icons.Outlined.LocalFireDepartment, "Choose calorie and protein goals",
+                        onClick = onOpenNutritionPlan)
                 }
             }
     }
@@ -2048,14 +2115,6 @@ internal fun ConfirmDeleteDialog(title: String, message: String, onDismiss: () -
 }
 
 @Composable
-private fun EmptyState(title: String, subtitle: String) {
-    JournalCard {
-        Text(title, fontSize = 16.sp)
-        Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
 internal fun AppField(
     value: String,
     onValueChange: (String) -> Unit,
@@ -2073,8 +2132,10 @@ internal fun AppField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         isError = error != null,
         supportingText = if (error != null) { { Text(error) } } else null,
-        shape = RoundedCornerShape(8.dp),
+        shape = JournalControl,
         colors = OutlinedTextFieldDefaults.colors(
+            cursorColor = MaterialTheme.colorScheme.secondary,
+            focusedLabelColor = MaterialTheme.colorScheme.secondary,
             focusedContainerColor = MaterialTheme.colorScheme.surface,
             unfocusedContainerColor = MaterialTheme.colorScheme.surface,
             focusedBorderColor = MaterialTheme.colorScheme.secondary,
@@ -2111,20 +2172,21 @@ internal fun FormSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollState = rememberScrollState()
+    val windowHeight = with(LocalDensity.current) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() }
     LaunchedEffect(scrollKey) { scrollState.scrollTo(0) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         tonalElevation = 0.dp,
         dragHandle = null,
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .then(if (compact) Modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.92f) else Modifier.fillMaxHeight(0.92f))
+                .then(if (compact) Modifier.heightIn(max = windowHeight * 0.92f) else Modifier.fillMaxHeight(0.92f))
                 .navigationBarsPadding()
                 .imePadding()
                 .padding(horizontal = 20.dp, vertical = 20.dp),
@@ -2132,36 +2194,31 @@ internal fun FormSheet(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(title, style = MaterialTheme.typography.headlineMedium)
-                Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (description.isNotEmpty()) Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Column(
                 Modifier.weight(1f, fill = !compact).verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 content = content,
             )
-            Button(
-                onClick = onPrimary,
-                enabled = primaryEnabled,
-                modifier = Modifier.fillMaxWidth().height(primaryHeight),
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.onSurface,
-                    contentColor = MaterialTheme.colorScheme.surface,
-                    disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
-                    disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                ),
-            ) { Text(primaryLabel) }
-            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(40.dp)) { Text(dismissLabel) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(dismissLabel) }
+                JournalAction(primaryLabel, Modifier.weight(1f).heightIn(min = primaryHeight.coerceAtLeast(48.dp)),
+                    icon = null, enabled = primaryEnabled, onClick = onPrimary)
+            }
         }
     }
 }
 
 @Composable
 private fun SettingsScreen(
+    viewModel: AppViewModel,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
     accentColor: AccentColor,
     onAccentColorChange: (AccentColor) -> Unit,
+    touchFeedbackEnabled: Boolean,
+    onTouchFeedbackChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     onGoals: () -> Unit,
     onFoodPlan: () -> Unit,
@@ -2174,10 +2231,13 @@ private fun SettingsScreen(
     onBackup: () -> Unit,
     onRestore: () -> Unit,
 ) {
+    val exercises by viewModel.exercises.collectAsStateWithLifecycle()
+    val legacy = remember(exercises) { exercises.filter { it.sourceId == null && it.muscleGroup in LEGACY_MUSCLE_GROUPS } }
+    var editingCategory by rememberSaveable { mutableStateOf(false) }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
             TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 0.dp)) {
@@ -2185,33 +2245,38 @@ private fun SettingsScreen(
                 Spacer(Modifier.width(5.dp))
                 Text("Back")
             }
-            Spacer(Modifier.height(18.dp))
-            Text("PREFERENCES", fontSize = 10.sp, letterSpacing = 1.5.sp, color = MaterialTheme.colorScheme.secondary)
+            Spacer(Modifier.height(4.dp))
             Text("Settings", style = MaterialTheme.typography.headlineLarge)
         }
         item {
-            SettingsSection("APPEARANCE") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemeMode.entries.forEach { mode ->
-                        Button(
-                            onClick = { onThemeModeChange(mode) },
-                            modifier = Modifier.weight(1f).height(42.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (themeMode == mode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surface,
-                                contentColor = if (themeMode == mode) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
-                            ),
-                            contentPadding = PaddingValues(horizontal = 4.dp),
-                        ) { Text(mode.name.lowercase().replaceFirstChar(Char::uppercase), fontSize = 12.sp) }
-                    }
-                }
+            SettingsSection("Appearance") {
+                AppearanceSelector(themeMode, onThemeModeChange)
                 AccentColorPicker(accentColor, onAccentColorChange)
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                        value = touchFeedbackEnabled,
+                        role = Role.Switch,
+                        onValueChange = onTouchFeedbackChange,
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Touch feedback", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Switch(checked = touchFeedbackEnabled, onCheckedChange = null)
+                }
+            }
+        }
+        item {
+            SettingsSection("Journal") {
+                if (legacy.isNotEmpty()) {
+                    SettingsActionRow("Exercise categories", "${legacy.size} to update") { editingCategory = true }
+                }
                 SettingsActionRow("Goals & units", "Weight, measurements, nutrition, and rest timer", onGoals)
                 SettingsActionRow("Food plan", foodPlanSummary, onFoodPlan)
             }
         }
         item {
-            SettingsSection("FOOD PHOTO") {
+            SettingsSection("Food photo") {
                 SettingsActionRow(
                     "Gemini API key",
                     if (geminiKeyConfigured) "Configured · used only for photo estimates" else "Required to estimate macros from a meal photo",
@@ -2220,7 +2285,7 @@ private fun SettingsScreen(
             }
         }
         item {
-            SettingsSection("HEALTH") {
+            SettingsSection("Health") {
                 Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Auto-sync changes", fontSize = 16.sp)
@@ -2233,12 +2298,33 @@ private fun SettingsScreen(
             }
         }
         item {
-            SettingsSection("YOUR DATA") {
+            SettingsSection("Your data") {
                 SettingsActionRow("Backup database", "Complete local backup", onBackup)
                 SettingsActionRow("Restore database", "Replace local data from backup", onRestore)
             }
         }
     }
+    if (editingCategory) legacy.firstOrNull()?.let { exercise ->
+        AlertDialog(
+            onDismissRequest = { editingCategory = false },
+            title = { Text(exercise.name) },
+            text = {
+                Column {
+                    Text("Muscle group", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MUSCLE_GROUPS.filter { it != "other" }.forEach { group ->
+                            FilterChip(selected = false, onClick = {
+                                viewModel.updateMuscleGroup(exercise.id, group)
+                                if (legacy.size == 1) editingCategory = false
+                            }, label = { Text(group.replaceFirstChar(Char::uppercase)) })
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { editingCategory = false }) { Text("Done") } },
+        )
+    }
+
 }
 
 @Composable
@@ -2246,21 +2332,31 @@ private fun AccentColorPicker(selected: AccentColor, onSelect: (AccentColor) -> 
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Accent color", style = MaterialTheme.typography.bodyMedium)
-        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AccentColor.entries.forEach { accent ->
-                val palette = accentPalette(accent, dark)
-                Column(
-                    Modifier.weight(1f).heightIn(min = 64.dp)
-                        .selectable(selected == accent, role = Role.RadioButton, onClick = { onSelect(accent) })
-                        .semantics(mergeDescendants = true) { contentDescription = "${accent.label} accent" }
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Box(Modifier.size(28.dp).background(palette.color, CircleShape), contentAlignment = Alignment.Center) {
-                        if (selected == accent) Icon(Icons.Outlined.Check, null, Modifier.size(18.dp), tint = palette.onColor)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = if (maxWidth >= 328.dp && LocalDensity.current.fontScale <= 1.2f) 6 else 3
+            FlowRow(
+                Modifier.fillMaxWidth().selectableGroup(),
+                maxItemsInEachRow = columns,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AccentColor.entries.forEach { accent ->
+                    val palette = accentPalette(accent, dark)
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 64.dp)
+                            .selectable(selected == accent, role = Role.RadioButton, onClick = { onSelect(accent) })
+                            .semantics(mergeDescendants = true) { contentDescription = "${accent.label} accent" }
+                            .padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        val emphasis = animateFloatAsState(if (selected == accent) 1.15f else 1f,
+                            tween(FeedbackMotionMillis), label = "Selected accent")
+                        Box(Modifier.size(28.dp).graphicsLayer { scaleX = emphasis.value; scaleY = emphasis.value }
+                            .background(palette.color, CircleShape), contentAlignment = Alignment.Center) {
+                            if (selected == accent) Icon(Icons.Outlined.Check, null, Modifier.size(18.dp), tint = palette.onColor)
+                        }
+                        Text(accent.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium)
                     }
-                    Text(accent.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -2269,10 +2365,10 @@ private fun AccentColorPicker(selected: AccentColor, onSelect: (AccentColor) -> 
 
 @Composable
 private fun SettingsSection(label: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(6.dp))
-        content()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        JournalHeading(label)
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, JournalPanel)
+            .padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
     }
 }
 
@@ -2283,12 +2379,11 @@ private fun SettingsActionRow(title: String, subtitle: String, onClick: () -> Un
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, fontSize = 16.sp)
-            Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.Outlined.ArrowOutward, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
 }
 
 @Composable
@@ -2352,7 +2447,7 @@ private fun SettingsSheet(settings: AppSettings, onDismiss: () -> Unit, onSave: 
         if (missionStart.isBlank() && missionEnd.isBlank()) true
         else runCatching { LocalDate.parse(missionEnd) >= LocalDate.parse(missionStart) }.getOrDefault(false)
     }
-    FormSheet("Goals & units", "Used across nutrition, body measurements, and workouts.", "Save settings", missionDatesValid, {
+    FormSheet("Goals & units", "", "Save settings", missionDatesValid, {
         onSave(
             settings.copy(
                 weightUnit = weightUnit,
@@ -2374,7 +2469,7 @@ private fun SettingsSheet(settings: AppSettings, onDismiss: () -> Unit, onSave: 
             ),
         )
     }, onDismiss) {
-        Text("UNITS", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Units", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("kg", "lb").forEach { unit ->
                 Button(onClick = {
@@ -2387,7 +2482,7 @@ private fun SettingsSheet(settings: AppSettings, onDismiss: () -> Unit, onSave: 
                 Button(onClick = { lengthUnit = unit }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (lengthUnit == unit) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surface, contentColor = if (lengthUnit == unit) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface)) { Text(unit) }
             }
         }
-        Text("DAILY GOALS", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Daily goals", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!settings.nutritionGoalsConfirmed) Text(
             "Build a food plan for a guided starting point, or enter goals you choose here.",
             style = MaterialTheme.typography.bodySmall,
@@ -2398,7 +2493,7 @@ private fun SettingsSheet(settings: AppSettings, onDismiss: () -> Unit, onSave: 
             AppField(protein, { protein = it.filter(Char::isDigit) }, "Protein (g)", Modifier.weight(1f))
         }
         AppField(rest, { rest = it.filter(Char::isDigit) }, "Rest timer (seconds)")
-        Text("PROTEIN REMINDERS", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Protein reminders", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(
             Modifier.fillMaxWidth().clickable { remindersEnabled = !remindersEnabled }.padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -2414,7 +2509,7 @@ private fun SettingsSheet(settings: AppSettings, onDismiss: () -> Unit, onSave: 
             ReminderTimeField("Lunch", lunchMinutes) { lunchMinutes = it }
             ReminderTimeField("Dinner", dinnerMinutes) { dinnerMinutes = it }
         }
-        Text("BODY REMINDERS", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Body reminders", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(
             Modifier.fillMaxWidth().clickable { bodyRemindersEnabled = !bodyRemindersEnabled }.padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -2425,12 +2520,12 @@ private fun SettingsSheet(settings: AppSettings, onDismiss: () -> Unit, onSave: 
             }
             Switch(checked = bodyRemindersEnabled, onCheckedChange = { bodyRemindersEnabled = it })
         }
-        Text("4 MONTH MISSION", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("4 month mission", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         DateField(missionStart, "Start date") { missionStart = it }
         DateField(missionEnd, "Target date") { missionEnd = it }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AppField(goalWeight, { goalWeight = it }, "Goal weight ($weightUnit)", Modifier.weight(1f))
-            AppField(weeklyTraining, { weeklyTraining = it.filter(Char::isDigit) }, "Sessions/week", Modifier.weight(1f))
+            AppField(weeklyTraining, { weeklyTraining = it.filter(Char::isDigit) }, "Days/week", Modifier.weight(1f))
         }
     }
 }
@@ -2530,7 +2625,7 @@ private fun WorkoutDialog(
     var date by rememberSaveable { mutableStateOf(today()) }
     FormSheet(
         title = "New session",
-        description = "Start with today's date, or choose another day.",
+        description = "",
         primaryLabel = "Start workout",
         primaryEnabled = date.isNotBlank(),
         onPrimary = { onSave(WorkoutEntity(performedOn = date, name = name.ifBlank { null })) },
@@ -2557,7 +2652,7 @@ private fun MeasurementDialog(settings: AppSettings, onDismiss: () -> Unit, onSa
         numberInputError(bodyFat, allowZero = false, maximum = 100.0) == null
     FormSheet(
         title = "New measurement",
-        description = "Log only what you measured today. Every field is optional.",
+        description = "Enter at least one measurement.",
         primaryLabel = "Add measurement",
         primaryEnabled = date.isNotBlank() && values.any(String::isNotBlank) && validNumbers,
         onPrimary = {
@@ -2669,8 +2764,8 @@ private fun FoodDialog(
         },
         description = when {
             estimate != null -> "Gemini estimates are rough. Check serving size and macros before saving."
-            savedFood != null -> "Some nutrition values aren't entered. Add them if known; leave unknown values blank."
-            product == null -> "Add food and any nutrition values you know. Blank values stay unknown."
+            savedFood != null -> "Leave unknown values blank."
+            product == null -> "Leave unknown nutrition values blank."
             else -> "Check the serving and nutrition before saving."
         },
         primaryLabel = if (entry == null) "Add food" else "Save changes",
@@ -2703,7 +2798,7 @@ private fun FoodDialog(
                     ))
                 }
             }, "Serving (g)", allowZero = false)
-            Text("MACROS", fontSize = 10.sp, letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Macros", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NumberField(calories, { calories = it }, "Calories", Modifier.weight(1f))
                 NumberField(protein, { protein = it }, "Protein (g)", Modifier.weight(1f))
@@ -2754,7 +2849,7 @@ private fun SavedFoodDialog(value: SavedFoodEntity, onDismiss: () -> Unit, onSav
     var carbs by rememberSaveable(value) { mutableStateOf(value.carbsG?.pretty().orEmpty()) }
     var fat by rememberSaveable(value) { mutableStateOf(value.fatG?.pretty().orEmpty()) }
     val valid = listOf(calories, protein, carbs, fat).all { numberInputError(it) == null }
-    FormSheet("Edit saved food", "Used by Quick add. Blank nutrition values stay unknown.", "Save changes", name.isNotBlank() && valid, {
+    FormSheet("Edit saved food", "Leave unknown nutrition values blank.", "Save changes", name.isNotBlank() && valid, {
         onSave(value.copy(name = name.trim(), calories = decimalValue(calories), proteinG = decimalValue(protein), carbsG = decimalValue(carbs), fatG = decimalValue(fat)))
     }, onDismiss) {
         AppField(name, { name = it }, "Food")
