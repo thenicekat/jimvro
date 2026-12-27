@@ -178,9 +178,7 @@ class ProteinReminderReceiver : BroadcastReceiver() {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val mealProtein = guide.nextMealProteinG ?: return
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(NotificationChannel("protein_reminders", "Protein reminders", NotificationManager.IMPORTANCE_DEFAULT))
-        }
+        manager.createNotificationChannel(NotificationChannel("protein_reminders", "Protein reminders", NotificationManager.IMPORTANCE_DEFAULT))
         val openApp = PendingIntent.getActivity(
             context,
             210,
@@ -205,9 +203,7 @@ class ProteinReminderReceiver : BroadcastReceiver() {
     private fun showBodyNotification(context: Context, reminder: BodyReminder) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(NotificationChannel("body_reminders", "Body reminders", NotificationManager.IMPORTANCE_DEFAULT))
-        }
+        manager.createNotificationChannel(NotificationChannel("body_reminders", "Body reminders", NotificationManager.IMPORTANCE_DEFAULT))
         val openApp = PendingIntent.getActivity(
             context,
             reminder.requestCode,
