@@ -23,6 +23,17 @@ Scanned products and photo estimates are reviewed before they are saved.
 Photo estimates require an optional Gemini API key you enter in Settings;
 the meal photo is then sent to Google Gemini for that request only.
 
+## During a workout
+
+- **Equipment busy?** suggests alternatives for the same muscle group. Search
+  or filter by equipment, then choose **Swap for today**. Only unlogged sets
+  move. Rep targets stay in place. Starting weights come from the replacement
+  exercise's history and stay blank when no matching load exists. Your saved
+  template and completed sets stay intact.
+- **Machine setup** saves a note per exercise, such as seat height, pin number
+  and grip. Tap the note to edit or clear it. Notes are stored on device and
+  included in database backups.
+
 ## Form check
 
 During an active workout, tap **Form check** on a supported squat, push-up or

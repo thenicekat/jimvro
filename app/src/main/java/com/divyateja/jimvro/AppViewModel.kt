@@ -67,6 +67,10 @@ class AppViewModel(private val repository: JimvroRepository) : ViewModel() {
     suspend fun isWeightPersonalRecord(exerciseId: Long, setId: Long, weightKg: Double): Boolean =
         repository.isWeightPersonalRecord(exerciseId, setId, weightKg)
     fun setSuperset(workoutId: Long, exerciseIds: List<Long>, groupId: Int?) = viewModelScope.launch { repository.setSuperset(workoutId, exerciseIds, groupId) }
+    fun saveMachineSetup(exerciseId: Long, setup: String) =
+        viewModelScope.launch { repository.saveMachineSetup(exerciseId, setup) }
+    suspend fun swapExercise(workoutId: Long, sourceId: Long, replacementId: Long) =
+        repository.swapExercise(workoutId, sourceId, replacementId)
     fun toggleFavorite(exerciseId: Long) = viewModelScope.launch { repository.toggleFavorite(exerciseId) }
     fun updateMuscleGroup(exerciseId: Long, group: String) = viewModelScope.launch { repository.updateMuscleGroup(exerciseId, group) }
     suspend fun deleteExercise(exerciseId: Long) = repository.deleteExercise(exerciseId)

@@ -10,7 +10,7 @@ app handles and when data may leave your device.
 
 Jimvro may store information you choose to enter, including:
 
-- workouts, exercises, sets, weights, repetitions, and workout duration;
+- workouts, exercises, machine setup notes, sets, weights, repetitions, and workout duration;
 - body weight, body-fat percentage, body measurements, notes, and progress
   photos;
 - foods, barcodes, calories, and macronutrients;

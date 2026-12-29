@@ -7,6 +7,32 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExerciseCatalogTest {
+    @Test fun alternativesRespectEquipmentAndRankMovementBeforeGeneralMuscleMatches() {
+        val source = ExerciseEntity(1, "Machine chest press", "chest", equipment = "leverage machine")
+        val press = ExerciseEntity(2, "Dumbbell bench press", "chest", equipment = "dumbbell")
+        val fly = ExerciseEntity(3, "Dumbbell fly", "chest", equipment = "dumbbell", favorite = true)
+        val other = ExerciseEntity(4, "Cable row", "back", equipment = "cable")
+        val catalog = ExerciseCatalog(listOf(fly, other, press))
+        val ranked = catalog.alternatives(source, "", null, null, emptyList())
+        assertEquals(listOf(press, fly), ranked.shortcuts)
+        assertEquals(listOf(other), ranked.exercises)
+        val cable = catalog.alternatives(source, "", null, "Cable", emptyList())
+        assertEquals(listOf(other), cable.shortcuts + cable.exercises)
+        assertFalse(catalog.alternatives(source, "unknown", null, null, emptyList()).canCreate)
+    }
+
+    @Test fun swapsPreferAvailableEquipmentOverCameraAnglesAndSameEquipmentVariations() {
+        val source = ExerciseEntity(1, "Barbell full squat", "glutes", equipment = "barbell")
+        val alternateView = source.copy(id = 2, name = "Barbell full squat (side pov)")
+        val sameEquipment = source.copy(id = 3, name = "Barbell full zercher squat")
+        val dumbbell = source.copy(id = 4, name = "Dumbbell squat", equipment = "dumbbell")
+        val smith = source.copy(id = 5, name = "Smith full squat", equipment = "smith machine")
+        val catalog = ExerciseCatalog(listOf(alternateView, sameEquipment, dumbbell, smith))
+        val results = catalog.alternatives(source, "", null, null, emptyList())
+        assertEquals(listOf(smith, dumbbell, sameEquipment), results.shortcuts)
+        assertEquals(listOf(alternateView), results.exercises)
+    }
+
     @Test fun recognizesShortNamesAndReorderedEquipment() {
         val barbellRdl = ExerciseEntity(1, "Barbell Romanian deadlift", "hamstrings", equipment = "barbell")
         val dumbbellRdl = ExerciseEntity(2, "Dumbbell Romanian deadlift", "hamstrings", equipment = "dumbbell")

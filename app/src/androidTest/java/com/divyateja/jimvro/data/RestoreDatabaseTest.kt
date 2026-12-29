@@ -25,6 +25,7 @@ class RestoreDatabaseTest {
         val repository = JimvroRepository(database)
         repository.addMeasurement(MeasurementEntity(measuredOn = "2026-07-24", weightKg = 70.0))
         val exercise = repository.findOrCreateExercise("Backup press")
+        repository.saveMachineSetup(exercise.id, "Seat 6 · narrow grip")
         val workoutId = repository.createWorkout(
             WorkoutEntity(performedOn = "2026-07-23", name = "Backup workout"),
             listOf(
@@ -48,6 +49,7 @@ class RestoreDatabaseTest {
         assertEquals(4, reopened.templateDao().observeTemplates().first().size)
         assertEquals(listOf("Backup workout"), reopened.workoutDao().observeSummaries().first().map { it.name })
         assertEquals(400.0, reopened.workoutDao().observeSummaries().first().single().volumeKg, 0.001)
+        assertEquals("Seat 6 · narrow grip", reopened.exerciseDao().findById(exercise.id)?.machineSetup)
         assertEquals(listOf(true, false), reopened.workoutDao().observeSetDetails(workoutId).first().map { it.isCompleted })
         assertEquals(listOf("Backup meal"), reopened.foodDao().observeAll().first().map { it.name })
         assertEquals(listOf("Backup meal"), reopened.foodDao().observeSaved().first().map { it.name })

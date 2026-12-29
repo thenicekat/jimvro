@@ -67,6 +67,36 @@ internal class ExerciseCatalog(exercises: List<ExerciseEntity>) {
         )
     }
 
+    fun alternatives(
+        source: ExerciseEntity,
+        query: String,
+        muscle: String?,
+        equipment: String?,
+        recent: List<ExerciseEntity>,
+    ): ExerciseCatalogResults {
+        val result = browse(query, muscle, equipment, recent)
+        if (query.isNotBlank()) return result.copy(canCreate = false)
+        val candidates = result.shortcuts + result.exercises
+        val sourceWords = searchWords(source.name).toSet()
+        val movementWords = sourceWords.filter { it.length > 2 && it !in equipmentWords && it !in positionWords }
+        val sourceEquipment = source.catalogEquipment()
+        val preferred = recent.map { it.id }.toSet()
+        val candidateIds = candidates.mapTo(mutableSetOf()) { it.id }
+        val similar = entries.filter {
+            it.exercise.id in candidateIds && it.exercise.muscleGroup == source.muscleGroup &&
+                source.muscleGroup != "other" && "pov" !in it.words
+        }.sortedWith(
+            compareByDescending<Entry> { entry -> movementWords.count { it in entry.words } }
+                .thenByDescending { it.equipment != null && it.equipment != sourceEquipment }
+                .thenByDescending { it.exercise.target != null && it.exercise.target == source.target }
+                .thenByDescending { it.exercise.favorite || it.exercise.id in preferred }
+                .thenByDescending { entry -> entry.words.count { it in positionWords && it in sourceWords } }
+                .thenBy { entry -> entry.words.count { it !in equipmentWords && it !in sourceWords } }
+                .thenBy { it.name.length },
+        ).take(6).map { it.exercise }
+        return ExerciseCatalogResults(similar, candidates - similar.toSet(), false)
+    }
+
     private class Entry(val exercise: ExerciseEntity) {
         val words = searchWords(exercise.name)
         val name = words.joinToString(" ")
@@ -99,6 +129,8 @@ internal fun ExerciseEntity.catalogEquipment(): String? = when (val value = equi
 }
 
 private val searchWord = Regex("[\\p{L}\\p{N}]+")
+private val equipmentWords = setOf("dumbbell", "barbell", "cable", "smith", "machine", "band", "lever", "bodyweight", "kettlebell", "sled")
+private val positionWords = setOf("full", "seated", "standing", "lying", "kneeling")
 private val shorthand = mapOf(
     "db" to listOf("dumbbell"), "bb" to listOf("barbell"),
     "bw" to listOf("bodyweight"), "ups" to listOf("up"),

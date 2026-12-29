@@ -92,6 +92,31 @@ class JimvroRepository(private val database: JimvroDatabase) {
     suspend fun isWeightPersonalRecord(exerciseId: Long, setId: Long, weightKg: Double): Boolean =
         database.workoutDao().maxPriorWorkingWeight(exerciseId, setId)?.let { weightKg > it } ?: true
     suspend fun setSuperset(workoutId: Long, exerciseIds: List<Long>, groupId: Int?) = database.workoutDao().setSuperset(workoutId, exerciseIds, groupId)
+    suspend fun saveMachineSetup(exerciseId: Long, setup: String) =
+        database.exerciseDao().saveMachineSetup(exerciseId, setup.trim().ifBlank { null })
+
+    suspend fun swapExercise(workoutId: Long, sourceId: Long, replacementId: Long): Boolean = database.withTransaction {
+        val dao = database.workoutDao()
+        val date = dao.activeWorkoutDate(workoutId) ?: return@withTransaction false
+        val sets = dao.sets(workoutId)
+        val pending = sets.filter { it.exerciseId == sourceId && !it.isCompleted }
+        if (pending.isEmpty() || sets.any { it.exerciseId == replacementId } ||
+            database.exerciseDao().findById(replacementId) == null
+        ) return@withTransaction false
+
+        // Keep the original slot, targets and superset. Never transfer a load across exercises.
+        val history = dao.latestCompletedSets(replacementId, date, workoutId).groupBy { it.setType }
+        val positions = mutableMapOf<String, Int>()
+        dao.replacePendingSets(pending.mapIndexed { index, set ->
+            val position = positions.getOrDefault(set.setType, 0)
+            positions[set.setType] = position + 1
+            val prior = history[set.setType]?.getOrNull(position)
+            set.copy(exerciseId = replacementId, setNumber = index + 1, reps = prior?.reps ?: set.targetRepLow,
+                weightKg = prior?.weightKg, rpe = null)
+        })
+        true
+    }
+
     suspend fun toggleFavorite(exerciseId: Long) = database.exerciseDao().toggleFavorite(exerciseId)
     suspend fun updateMuscleGroup(exerciseId: Long, group: String) = database.exerciseDao().updateMuscleGroup(exerciseId, group)
     suspend fun deleteExercise(exerciseId: Long) = database.exerciseDao().deleteIfUnused(exerciseId) == 1
@@ -109,7 +134,12 @@ class JimvroRepository(private val database: JimvroDatabase) {
                     database.templateDao().deleteLine(line.id)
                 }
             }
-            check(database.exerciseDao().deleteIfUnused(sourceId) == 1)
+            val exercises = database.exerciseDao()
+            exercises.findById(sourceId)?.machineSetup?.let { setup ->
+                val existing = exercises.findById(targetId)?.machineSetup
+                exercises.saveMachineSetup(targetId, listOfNotNull(existing, setup).distinct().joinToString("\n"))
+            }
+            check(exercises.deleteIfUnused(sourceId) == 1)
         }
     }
     suspend fun mergeExercises(sourceId: Long, targetId: Long) = mergeExercises(listOf(sourceId), targetId)
@@ -278,7 +308,7 @@ class JimvroRepository(private val database: JimvroDatabase) {
                 check(cursor.moveToFirst())
                 cursor.getInt(0)
             }
-            require(version in 1..8) { "Unsupported backup version: $version" }
+            require(version in 1..9) { "Unsupported backup version: $version" }
             val required = setOf("measurements", "workouts", "workout_sets", "food_entries")
             val present = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { cursor ->
                 buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }

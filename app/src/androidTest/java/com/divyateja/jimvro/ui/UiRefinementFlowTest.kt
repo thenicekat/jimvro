@@ -480,6 +480,27 @@ class UiRefinementFlowTest {
         assertEquals(2, runBlocking { repository.workouts.first().size })
     }
 
+    @Test fun busyEquipmentMovesOnlyRemainingSetsAndRecallsSetup() {
+        workout(complete = false)
+        runBlocking { repository.findOrCreateExercise("Dumbbell press") }
+        launch()
+        rule.onNodeWithText("Resume workout").performClick()
+        rule.onNodeWithText("Machine setup").performScrollTo().performClick()
+        rule.onNodeWithText("Seat, pin, grip or notes").performTextInput("Seat 4")
+        rule.onNodeWithText("Save setup").performClick()
+        rule.onNodeWithText("Seat 4").assertIsDisplayed()
+        rule.onNodeWithText("Equipment busy?").performClick()
+        rule.onNodeWithText("Dumbbell press").performClick()
+        rule.onNodeWithText("Swap for today").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Machine setup").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Dumbbell press").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Mark set 1 done").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Previous exercise").performClick()
+        rule.onNodeWithText("Seat 4").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Undo set 1").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Equipment busy?").assertDoesNotExist()
+    }
+
     @Test fun previousPerformanceUsesSessionWeightUnit() {
         runBlocking {
             val exercise = repository.findOrCreateExercise("Seated row")

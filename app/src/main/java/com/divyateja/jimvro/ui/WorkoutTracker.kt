@@ -142,6 +142,7 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val groups = remember(sets) { sets.groupBy { it.exerciseId }.values.toList() }
     val pagerState = rememberPagerState(pageCount = { groups.size.coerceAtLeast(1) })
+    var swappingId by remember(workoutId) { mutableStateOf<Long?>(null) }
     var showAddExercise by remember { mutableStateOf(false) }
     var formCheck by remember(workoutId) { mutableStateOf<Movement?>(null) }
     var showSummary by remember { mutableStateOf(false) }
@@ -269,6 +270,12 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
                     onBack = { goToExercise(page - 1) },
                     onForward = { goToExercise(page + 1) },
                     onEditMuscleGroup = { editingMuscleGroup = current.first().exerciseId to current.first().muscleGroup },
+                )
+                if (!finished) ExerciseTools(
+                    exercise = current.first(),
+                    canSwap = current.any { !it.isCompleted },
+                    onSwap = { swappingId = current.first().exerciseId },
+                    onSaveSetup = { viewModel.saveMachineSetup(current.first().exerciseId, it) },
                 )
             }
             item {
@@ -408,6 +415,11 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
         }
     }
 
+    if (!finished) swappingId?.let { sourceId ->
+        SwapExerciseDialog(viewModel, workoutId, sourceId, sets,
+            onDismiss = { swappingId = null },
+            onSwapped = { pendingExerciseId = it; swappingId = null })
+    }
     if (canEdit && showAddExercise) {
         val exercises by viewModel.exercises.collectAsStateWithLifecycle()
         val recentExercises by viewModel.recentExercises.collectAsStateWithLifecycle()

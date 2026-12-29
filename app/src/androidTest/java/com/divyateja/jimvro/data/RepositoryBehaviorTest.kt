@@ -302,6 +302,57 @@ class RepositoryBehaviorTest {
         assertEquals(10, line.repHigh)
     }
 
+    @Test fun swapMovesOnlyPendingSetsAndNeverEditsTemplateOrCopiesTheOriginalLoad() = withRepository { repo ->
+        val source = repo.findOrCreateExercise("Machine chest press", "chest")
+        val target = repo.findOrCreateExercise("Dumbbell bench press", "chest")
+        val other = repo.findOrCreateExercise("Cable row", "back")
+        repo.saveMachineSetup(source.id, "Seat 4")
+        repo.saveMachineSetup(target.id, "  Bench 2  ")
+        val date = "2026-12-10"
+        repo.createWorkout(WorkoutEntity(performedOn = date, finishedAt = 1), listOf(
+            WorkoutSetEntity(workoutId = 0, exerciseId = target.id, reps = 9, weightKg = 24.0, isCompleted = true),
+        ))
+        val template = repo.createTemplate("Push", listOf(
+            TemplateTarget(source.id, 3, 8, 12, supersetGroup = 1), TemplateTarget(other.id, 2, 6, 10),
+        ))
+        val id = repo.startFromTemplate(template, date)
+        val before = repo.workoutSets(id).first()
+        repo.completeSet(before.first().id, 10, 65.0)
+        repo.updateSet(before[1].id, 12, 100.0, 8.0)
+        assertFalse(repo.swapExercise(id, source.id, other.id))
+        assertTrue(repo.swapExercise(id, source.id, target.id))
+        val after = repo.workoutSets(id).first()
+        assertEquals(before.map { it.id }, after.map { it.id })
+        assertEquals(source.id, after.first().exerciseId)
+        assertEquals("Seat 4", after.first().machineSetup)
+        assertTrue(after.first().isCompleted)
+        assertEquals(65.0, after.first().weightKg!!, 0.001)
+        val moved = after.filter { it.exerciseId == target.id }
+        assertEquals(listOf(1, 2), moved.map { it.setNumber })
+        assertEquals(listOf(9, 8), moved.map { it.reps })
+        assertEquals(listOf(24.0, null), moved.map { it.weightKg })
+        assertTrue(moved.all { !it.isCompleted && it.rpe == null && it.supersetGroup == 1 &&
+            it.targetRepLow == 8 && it.targetRepHigh == 12 && it.machineSetup == "Bench 2" })
+        assertEquals(before.takeLast(2), after.takeLast(2))
+        assertEquals(source.id, repo.templateLines(template).first().first().exerciseId)
+        repo.finishWorkout(id)
+        assertFalse(repo.swapExercise(id, target.id, repo.findOrCreateExercise("Fly").id))
+        val next = repo.startFromTemplate(template, "2026-12-12")
+        assertEquals(3, repo.workoutSets(next).first().count { it.exerciseId == source.id })
+        repo.saveMachineSetup(source.id, " ")
+        assertNull(repo.workoutSets(next).first().first().machineSetup)
+    }
+
+    @Test fun previousSetsIgnoreLaterSameDaySessions() = withRepository { repo ->
+        val id = repo.findOrCreateExercise("Chest fly").id
+        val day = WorkoutEntity(performedOn = "2026-12-11")
+        val set = WorkoutSetEntity(workoutId = 0, exerciseId = id, reps = 10, isCompleted = true)
+        repo.createWorkout(day, listOf(set))
+        val current = repo.addWorkout(day)
+        repo.createWorkout(day, listOf(set.copy(reps = 12)))
+        assertEquals(10, repo.previousSets(current, id).first().single().reps)
+    }
+
     private fun withRepository(block: suspend (JimvroRepository) -> Unit) = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val database = Room.inMemoryDatabaseBuilder(context, JimvroDatabase::class.java).build()

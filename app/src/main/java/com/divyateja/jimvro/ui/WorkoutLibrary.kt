@@ -463,6 +463,7 @@ internal fun ExercisePickerDialog(
     forFirstSet: Boolean = false,
     error: String? = null,
     recentExercises: List<ExerciseEntity> = emptyList(),
+    swapSource: ExerciseEntity? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var muscle by rememberSaveable { mutableStateOf<String?>(null) }
@@ -472,8 +473,9 @@ internal fun ExercisePickerDialog(
     var creating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val catalog = remember(exercises) { ExerciseCatalog(exercises) }
-    val results = remember(catalog, query, muscle, equipment, recentExercises) {
-        catalog.browse(query, muscle, equipment, recentExercises)
+    val results = remember(catalog, query, muscle, equipment, recentExercises, swapSource) {
+        if (swapSource == null) catalog.browse(query, muscle, equipment, recentExercises)
+        else catalog.alternatives(swapSource, query, muscle, equipment, recentExercises)
     }
     val listState = rememberLazyListState()
     val entrance = remember { Animatable(if (forFirstSet) 0f else 1f) }
@@ -500,6 +502,9 @@ internal fun ExercisePickerDialog(
                     }
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                 }
+                if (swapSource != null) Text("Replacing ${swapSource.name} for this workout only",
+                    Modifier.padding(horizontal = JournalGutter), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium)
                 if (error != null) Text(error, Modifier.padding(horizontal = JournalGutter),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(
@@ -536,13 +541,17 @@ internal fun ExercisePickerDialog(
                 val exerciseRow: @Composable (ExerciseEntity) -> Unit = { exercise ->
                     ExerciseCatalogRow(
                         exercise, { onSelected(exercise) }, { onToggleFavorite(exercise.id) },
-                        onDelete = if (forFirstSet) null else ({ pendingDelete = exercise }),
+                        onDelete = if (forFirstSet || swapSource != null) null else ({ pendingDelete = exercise }),
                     )
                 }
                 LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(bottom = 12.dp)) {
                     if (results.shortcuts.isNotEmpty()) {
                         item {
-                            val label = if (results.shortcuts.any { it.favorite || it.id in recentIds }) "Favorites and recent" else "Common lifts"
+                            val label = when {
+                                swapSource != null -> "Same muscle · ${swapSource.muscleGroup.replaceFirstChar(Char::uppercase)}"
+                                results.shortcuts.any { it.favorite || it.id in recentIds } -> "Favorites and recent"
+                                else -> "Common lifts"
+                            }
                             ExerciseCatalogHeading(label)
                         }
                         items(results.shortcuts, key = { it.id }) { exerciseRow(it) }

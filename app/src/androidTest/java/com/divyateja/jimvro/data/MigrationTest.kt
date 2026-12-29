@@ -137,4 +137,29 @@ class MigrationTest {
         migrated.close()
         context.deleteDatabase(name)
     }
+
+    @Test fun migration8To9KeepsExistingExercisesWithoutSetup() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "migration-8-9-test"
+        context.deleteDatabase(name)
+        val factory = FrameworkSQLiteOpenHelperFactory()
+        factory.create(SupportSQLiteOpenHelper.Configuration.builder(context).name(name).callback(object : SupportSQLiteOpenHelper.Callback(8) {
+            override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE exercises (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
+                db.execSQL("INSERT INTO exercises VALUES (1, 'Row')")
+            }
+            override fun onUpgrade(db: androidx.sqlite.db.SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }).build()).writableDatabase.close()
+        factory.create(SupportSQLiteOpenHelper.Configuration.builder(context).name(name).callback(object : SupportSQLiteOpenHelper.Callback(9) {
+            override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) = Unit
+            override fun onUpgrade(db: androidx.sqlite.db.SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = JimvroDatabase.MIGRATION_8_9.migrate(db)
+        }).build()).use { migrated ->
+            migrated.writableDatabase.query("SELECT name, machineSetup FROM exercises WHERE id = 1").use { cursor ->
+                assertTrue(cursor.moveToNext())
+                assertEquals("Row", cursor.getString(0))
+                assertTrue(cursor.isNull(1))
+            }
+        }
+        context.deleteDatabase(name)
+    }
 }

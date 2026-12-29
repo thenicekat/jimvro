@@ -15,6 +15,7 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.Update
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
@@ -54,6 +55,7 @@ data class ExerciseEntity(
     val secondaryMuscles: String? = null,
     val instructions: String? = null,
     val favorite: Boolean = false,
+    val machineSetup: String? = null,
 )
 
 @Entity(tableName = "workouts", indices = [Index("performedOn")])
@@ -198,6 +200,7 @@ data class WorkoutSetDetail(
     val targetRepLow: Int?,
     val targetRepHigh: Int?,
     val isCompleted: Boolean,
+    val machineSetup: String? = null,
 )
 
 data class PreviousSet(
@@ -205,6 +208,7 @@ data class PreviousSet(
     val reps: Int?,
     val weightKg: Double?,
     val performedOn: String,
+    val setType: String = "working",
 )
 
 data class PersonalRecord(
@@ -302,7 +306,7 @@ interface WorkoutDao {
 
     @Query(
         """SELECT s.id, s.workoutId, s.exerciseId, e.name AS exerciseName,
-            e.muscleGroup, s.setNumber, s.reps, s.weightKg, s.rpe, s.setType, s.supersetGroup,
+            e.muscleGroup, e.machineSetup, s.setNumber, s.reps, s.weightKg, s.rpe, s.setType, s.supersetGroup,
             s.targetRepLow, s.targetRepHigh, s.isCompleted
             FROM workout_sets s INNER JOIN exercises e ON e.id = s.exerciseId
             WHERE s.workoutId = :workoutId ORDER BY s.id""",
@@ -310,13 +314,14 @@ interface WorkoutDao {
     fun observeSetDetails(workoutId: Long): Flow<List<WorkoutSetDetail>>
 
     @Query(
-        """SELECT s.setNumber, s.reps, s.weightKg, w.performedOn
+        """SELECT s.setNumber, s.reps, s.weightKg, w.performedOn, s.setType
         FROM workout_sets s INNER JOIN workouts w ON w.id = s.workoutId
         WHERE s.exerciseId = :exerciseId AND s.workoutId = (
           SELECT s2.workoutId FROM workout_sets s2 INNER JOIN workouts w2 ON w2.id = s2.workoutId
-          WHERE s2.exerciseId = :exerciseId AND s2.workoutId != :workoutId
-            AND s2.isCompleted = 1
-            AND w2.performedOn <= (SELECT performedOn FROM workouts WHERE id = :workoutId)
+          JOIN workouts w0 ON w0.id = :workoutId
+          WHERE s2.exerciseId = :exerciseId AND s2.isCompleted = 1
+            AND (w2.performedOn < w0.performedOn
+              OR (w2.performedOn = w0.performedOn AND w2.id < w0.id))
           ORDER BY w2.performedOn DESC, w2.id DESC LIMIT 1
         ) AND s.isCompleted = 1 ORDER BY s.setNumber""",
     )
@@ -347,6 +352,9 @@ interface WorkoutDao {
 
     @Insert suspend fun insertWorkout(value: WorkoutEntity): Long
     @Insert suspend fun insertSet(value: WorkoutSetEntity): Long
+    @Update suspend fun replacePendingSets(sets: List<WorkoutSetEntity>)
+    @Query("SELECT performedOn FROM workouts WHERE id = :id AND finishedAt IS NULL")
+    suspend fun activeWorkoutDate(id: Long): String?
     @Query("UPDATE workout_sets SET reps = :reps, weightKg = :weightKg, rpe = :rpe, isCompleted = 0 WHERE id = :setId")
     suspend fun updateSet(setId: Long, reps: Int?, weightKg: Double?, rpe: Double?)
     @Query("UPDATE workout_sets SET reps = :reps, weightKg = :weightKg, isCompleted = 1 WHERE id = :setId")
@@ -372,10 +380,11 @@ interface WorkoutDao {
         WHERE s.exerciseId = :exerciseId AND s.isCompleted = 1 AND w.performedOn <= :date
           AND s.workoutId = (SELECT s2.workoutId FROM workout_sets s2
             INNER JOIN workouts w2 ON w2.id = s2.workoutId
-            WHERE s2.exerciseId = :exerciseId AND s2.isCompleted = 1 AND w2.performedOn <= :date
+            WHERE s2.exerciseId = :exerciseId AND s2.isCompleted = 1 AND
+              (w2.performedOn < :date OR (w2.performedOn = :date AND w2.id < :beforeId))
             ORDER BY w2.performedOn DESC, w2.id DESC LIMIT 1)
         ORDER BY s.setNumber""")
-    suspend fun latestCompletedSets(exerciseId: Long, date: String): List<WorkoutSetEntity>
+    suspend fun latestCompletedSets(exerciseId: Long, date: String, beforeId: Long = Long.MAX_VALUE): List<WorkoutSetEntity>
 
     @Query("DELETE FROM workout_sets WHERE id = :setId")
     suspend fun deleteSet(setId: Long)
@@ -483,6 +492,11 @@ interface ExerciseDao {
         GROUP BY e.id ORDER BY MAX(s.id) DESC LIMIT 20""")
     fun observeRecent(): Flow<List<ExerciseEntity>>
 
+    @Query("UPDATE exercises SET machineSetup = :setup WHERE id = :id")
+    suspend fun saveMachineSetup(id: Long, setup: String?)
+    @Query("SELECT * FROM exercises WHERE id = :id")
+    suspend fun findById(id: Long): ExerciseEntity?
+
     @Query("UPDATE exercises SET muscleGroup = :group WHERE id = :id")
     suspend fun updateMuscleGroup(id: Long, group: String)
 
@@ -506,7 +520,7 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercises WHERE name = :name COLLATE NOCASE LIMIT 1")
     suspend fun findByName(name: String): ExerciseEntity?
 
-    @Query("""DELETE FROM exercises WHERE id NOT IN (SELECT exerciseId FROM workout_sets)
+    @Query("""DELETE FROM exercises WHERE machineSetup IS NULL AND id NOT IN (SELECT exerciseId FROM workout_sets)
         AND id NOT IN (SELECT exerciseId FROM template_exercises)
         AND (sourceId IS NOT NULL OR name IN ('Back Squat','Bench Press','Deadlift','Lat Pulldown','Overhead Press','Pull-up','Romanian Deadlift','Seated Cable Row'))""")
     suspend fun removeBundledCatalog()
@@ -538,14 +552,14 @@ interface FoodDao {
     fun observeNutritionOn(date: String): Flow<DailyNutrition>
 
     @Insert suspend fun insert(value: FoodEntryEntity): Long
-    @androidx.room.Update suspend fun update(value: FoodEntryEntity)
+    @Update suspend fun update(value: FoodEntryEntity)
     @Delete suspend fun delete(value: FoodEntryEntity)
 
     @Query("SELECT * FROM saved_foods WHERE id IN (SELECT MAX(id) FROM saved_foods GROUP BY name) ORDER BY id DESC LIMIT 20")
     fun observeSaved(): Flow<List<SavedFoodEntity>>
 
     @Insert suspend fun save(value: SavedFoodEntity): Long
-    @androidx.room.Update suspend fun updateSaved(value: SavedFoodEntity)
+    @Update suspend fun updateSaved(value: SavedFoodEntity)
     @Query("DELETE FROM saved_foods WHERE name = :name") suspend fun deleteSaved(name: String)
 
     @Query("SELECT * FROM barcode_products WHERE barcode = :barcode")
@@ -568,7 +582,7 @@ interface FoodDao {
         BarcodeProductEntity::class,
         ProgressPhotoEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class JimvroDatabase : RoomDatabase() {
@@ -582,7 +596,7 @@ abstract class JimvroDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): JimvroDatabase =
             Room.databaseBuilder(context, JimvroDatabase::class.java, "jimvro.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .build()
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -643,6 +657,11 @@ abstract class JimvroDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE workout_sets ADD COLUMN isCompleted INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("UPDATE workout_sets SET isCompleted = 1 WHERE reps IS NOT NULL OR weightKg IS NOT NULL")
+            }
+        }
+        internal val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE exercises ADD COLUMN machineSetup TEXT")
             }
         }
     }
