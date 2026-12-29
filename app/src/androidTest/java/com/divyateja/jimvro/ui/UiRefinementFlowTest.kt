@@ -501,6 +501,30 @@ class UiRefinementFlowTest {
         rule.onNodeWithText("Equipment busy?").assertDoesNotExist()
     }
 
+    @Test fun ghostUpdatesWhenLoggingAndUndoingWorkingSet() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        if (Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.grantRuntimePermission(
+            instrumentation.targetContext.packageName, Manifest.permission.POST_NOTIFICATIONS,
+        )
+        runBlocking {
+            val exercise = repository.findOrCreateExercise("Seated row")
+            val set = WorkoutSetEntity(workoutId = 0, exerciseId = exercise.id, reps = 8, weightKg = 50.0, isCompleted = true)
+            repository.createWorkout(
+                WorkoutEntity(performedOn = LocalDate.now().minusDays(1).toString(), finishedAt = System.currentTimeMillis()),
+                listOf(set),
+            )
+            repository.createWorkout(WorkoutEntity(performedOn = date), listOf(set.copy(reps = 9, isCompleted = false)))
+        }
+        launch()
+        rule.onNodeWithText("Resume workout").performClick()
+        rule.onNodeWithText("Ghost workout").performClick()
+        rule.onNodeWithText("This time").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Mark set 1 done").performScrollTo().performClick()
+        rule.onNodeWithText("1 matched · +1 rep · +50 kg volume").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Undo set 1").performScrollTo().performClick()
+        rule.onNodeWithText("Compare working sets as you log them").performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun previousPerformanceUsesSessionWeightUnit() {
         runBlocking {
             val exercise = repository.findOrCreateExercise("Seated row")

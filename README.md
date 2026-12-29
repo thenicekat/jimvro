@@ -33,6 +33,10 @@ the meal photo is then sent to Google Gemini for that request only.
 - **Machine setup** saves a note per exercise, such as seat height, pin number
   and grip. Tap the note to edit or clear it. Notes are stored on device and
   included in database backups.
+- **Ghost workout** compares working sets with the previous session for that
+  exercise. Tap to expand the comparison. Rep and volume changes count only
+  matched, logged sets. Volume appears when both sides have weights for all
+  matched sets. Warm-ups and extra sets don't affect the comparison.
 
 ## Form check
 

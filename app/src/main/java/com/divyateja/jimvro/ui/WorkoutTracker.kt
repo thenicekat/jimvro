@@ -65,6 +65,7 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -130,6 +131,7 @@ import com.divyateja.jimvro.data.ExerciseEntity
 import com.divyateja.jimvro.data.PreviousSet
 import com.divyateja.jimvro.data.WorkoutEntity
 import com.divyateja.jimvro.data.WorkoutSetDetail
+import com.divyateja.jimvro.domain.GhostWorkout
 import com.divyateja.jimvro.domain.progressionSuggestion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -280,6 +282,7 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
             }
             item {
                 PreviousPerformance(
+                    current = current,
                     viewModel = viewModel,
                     workoutId = workoutId,
                     exerciseId = current.first().exerciseId,
@@ -727,6 +730,7 @@ private fun ExerciseHeader(
 
 @Composable
 private fun PreviousPerformance(
+    current: List<WorkoutSetDetail>,
     viewModel: AppViewModel,
     workoutId: Long,
     exerciseId: Long,
@@ -738,25 +742,55 @@ private fun PreviousPerformance(
         viewModel.previousSets(workoutId, exerciseId)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     if (previous.isEmpty()) return
-    val suggestion = progressionSuggestion(previous, targetRepLow, targetRepHigh)
+    val ghost = remember(previous, current) { GhostWorkout(previous, current) }
+    val comparable = ghost.baseline.isNotEmpty() && current.any { it.setType == "working" }
+    val shown = if (comparable) ghost.baseline else previous
+    val suggestion = progressionSuggestion(shown, targetRepLow, targetRepHigh)
     val colors = MaterialTheme.colorScheme
+    var expanded by rememberSaveable(exerciseId) { mutableStateOf(false) }
 
     Column(
         Modifier
             .fillMaxWidth()
             .background(colors.surfaceVariant, RoundedCornerShape(12.dp))
+            .then(if (comparable) Modifier.clickable(
+                onClickLabel = if (expanded) "Hide set comparison" else "Compare working sets",
+            ) { expanded = !expanded } else Modifier)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Row(Modifier.fillMaxWidth()) {
-            Text("Last time", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = colors.onSurface)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (comparable) "Ghost workout" else "Last time", Modifier.weight(1f),
+                style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
             Text(formatDateForDisplay(previous.first().performedOn), fontSize = 11.sp, color = colors.onSurfaceVariant)
+            if (comparable) Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                null, Modifier.size(18.dp))
         }
-        Text(
-            previous.joinToString("  ·  ") { it.summary(settings) },
-            fontSize = 13.sp,
-            color = colors.onSurfaceVariant,
-        )
+        if (comparable && expanded) {
+            GhostRow("Set", "Last time", "This time", "Reps Δ")
+            ghost.rows.forEachIndexed { index, row ->
+                val logged = row.current?.takeIf { it.isCompleted }
+                GhostRow(
+                    (index + 1).toString(), row.previous?.summary(settings) ?: "—",
+                    logged?.let { setSummary(it.reps, it.weightKg, settings) } ?: "—",
+                    row.repDelta?.signed() ?: "—",
+                )
+            }
+        } else {
+            Text(shown.joinToString("  ·  ") { it.summary(settings) }, fontSize = 13.sp, color = colors.onSurfaceVariant)
+        }
+        if (comparable) {
+            val detail = if (ghost.matchedCount == 0) "Compare working sets as you log them" else buildString {
+                append("${ghost.matchedCount} matched · ${ghost.repDelta.signed()} ")
+                append(if (kotlin.math.abs(ghost.repDelta) == 1) "rep" else "reps")
+                ghost.volumeDeltaKg?.let {
+                    append(" · ")
+                    if (it > 0) append("+")
+                    append("${it.weightLabel(settings)} volume")
+                }
+            }
+            Text(detail, style = MaterialTheme.typography.labelMedium, color = colors.secondary)
+        }
         suggestion?.let {
             Text(
                 if (it.increase) "Next set · ${it.weightKg.weightLabel(settings)} · top of range reached"
@@ -768,7 +802,21 @@ private fun PreviousPerformance(
     }
 }
 
-private fun PreviousSet.summary(settings: AppSettings): String = when {
+@Composable
+private fun GhostRow(number: String, previous: String, current: String, difference: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(number, Modifier.width(30.dp), style = MaterialTheme.typography.bodySmall)
+        Text(previous, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Text(current, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Text(difference, Modifier.width(48.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+private fun Int.signed() = if (this > 0) "+$this" else toString()
+
+private fun PreviousSet.summary(settings: AppSettings) = setSummary(reps, weightKg, settings)
+
+private fun setSummary(reps: Int?, weightKg: Double?, settings: AppSettings): String = when {
     reps != null && weightKg != null -> "$reps × ${weightKg.weightLabel(settings)}"
     reps != null -> "$reps reps"
     weightKg != null -> weightKg.weightLabel(settings)
