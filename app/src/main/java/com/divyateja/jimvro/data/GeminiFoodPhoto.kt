@@ -4,15 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
 import java.io.ByteArrayOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private const val GEMINI_MODEL = "gemini-3.8-flash"
 private const val MAX_IMAGE_SIDE = 1_280
 private const val JPEG_QUALITY = 85
 private const val TRY_AGAIN_MESSAGE =
@@ -70,20 +67,7 @@ suspend fun requestFoodPhotoEstimate(
         val key = apiKey.trim()
         require(key.isNotBlank()) { "Add a Gemini API key in Settings first" }
         val jpeg = compressFoodPhoto(imageBytes)
-        val (code, body) = postGemini(GEMINI_MODEL, key, buildGeminiFoodPayload(jpeg))
-        if (code !in 200..299) {
-            val apiMessage = runCatching {
-                JSONObject(body).getJSONObject("error").getString("message")
-            }.getOrNull() ?: "Gemini request failed ($code)"
-            error(geminiUserMessage(apiMessage, code))
-        }
-        val text = JSONObject(body)
-            .getJSONArray("candidates")
-            .getJSONObject(0)
-            .getJSONObject("content")
-            .getJSONArray("parts")
-            .getJSONObject(0)
-            .getString("text")
+        val text = generateGeminiText(key, buildGeminiFoodPayload(jpeg))
         parseFoodPhotoEstimate(text)
     }
 }
@@ -142,26 +126,3 @@ private fun buildGeminiFoodPayload(jpeg: ByteArray): JSONObject =
                         ),
                 ),
         )
-
-private fun postGemini(model: String, apiKey: String, payload: JSONObject): Pair<Int, String> {
-    val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
-    val connection = url.openConnection() as HttpURLConnection
-    connection.requestMethod = "POST"
-    connection.connectTimeout = 20_000
-    connection.readTimeout = 45_000
-    connection.doOutput = true
-    connection.setRequestProperty("Content-Type", "application/json")
-    connection.setRequestProperty("X-goog-api-key", apiKey)
-    connection.setRequestProperty("User-Agent", "jimvro-android/0.1 (local-first food diary)")
-    return try {
-        connection.outputStream.bufferedWriter().use { it.write(payload.toString()) }
-        val code = connection.responseCode
-        val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
-            ?.bufferedReader()
-            ?.use { it.readText() }
-            .orEmpty()
-        code to body
-    } finally {
-        connection.disconnect()
-    }
-}

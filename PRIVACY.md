@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Effective date: 26 July 2026
+Effective date: 29 December 2026
 
 Jimvro is a local-first fitness diary. It does not require an account and does
 not operate an application server. This policy explains what data the Android
@@ -45,6 +45,27 @@ terms for the Gemini API.
 
 This feature is optional. Without a key, photo estimates are unavailable and
 no meal photos are uploaded for nutrition estimation.
+
+## On-device form checks and optional Gemini review
+
+Form checks use your camera and a bundled MediaPipe model to estimate joint
+positions, count movements and display alignment cues. Camera images and joint
+positions are processed on your device. Jimvro does not record the video,
+use your microphone or save the summary to your workout. Optional speech uses
+an installed offline Android voice. Tracking ends when you finish, close the
+camera or leave the app.
+
+[MediaPipe Tasks](https://developers.google.com/edge/mediapipe/solutions/privacy)
+sends API performance and usage metrics to Google. These metrics do not
+include camera images.
+
+Only when you select **Review with Gemini**, Jimvro uses your saved API key
+to send Google the movement type, detected rep count, observed angle range,
+and alignment reminder type and count. No images, joint coordinates, custom
+exercise names, workout history or identity details are included in the
+review prompt. Google processes the request under the
+[Gemini API terms](https://ai.google.dev/gemini-api/terms). You can use
+the local form check without adding a key or requesting a review.
 
 ## Health Connect
 

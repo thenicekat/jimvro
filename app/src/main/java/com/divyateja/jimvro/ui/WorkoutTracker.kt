@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.graphics.toArgb
 import com.divyateja.jimvro.R
+import com.divyateja.jimvro.domain.Movement
 import android.graphics.Paint
 import android.content.pm.PackageManager
 import android.os.Build
@@ -61,6 +62,7 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Button
@@ -133,7 +135,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: AppSettings, onBack: () -> Unit) {
+fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: AppSettings, onGeminiKey: () -> Unit, onBack: () -> Unit) {
     val workout by remember(viewModel, workoutId) { viewModel.workout(workoutId) }
         .collectAsStateWithLifecycle(initialValue = null)
     val sets by remember(viewModel, workoutId) { viewModel.workoutSets(workoutId) }
@@ -141,6 +143,7 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
     val groups = remember(sets) { sets.groupBy { it.exerciseId }.values.toList() }
     val pagerState = rememberPagerState(pageCount = { groups.size.coerceAtLeast(1) })
     var showAddExercise by remember { mutableStateOf(false) }
+    var formCheck by remember(workoutId) { mutableStateOf<Movement?>(null) }
     var showSummary by remember { mutableStateOf(false) }
     var confirmFinish by remember { mutableStateOf(false) }
     var showSaveTemplate by remember { mutableStateOf(false) }
@@ -186,6 +189,9 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
     }
     val completed = remember(sets) { sets.count { it.isCompleted } }
     val finished = workout?.finishedAt != null
+    if (!finished) formCheck?.let { movement ->
+        FormCheckDialog(movement, settings.geminiApiKey, onGeminiKey, onDismiss = { formCheck = null })
+    }
     LaunchedEffect(showSummary, finished) {
         if (finished) {
             restUntil = 0L
@@ -203,6 +209,8 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
             key = { page -> groups.getOrNull(page)?.firstOrNull()?.exerciseId ?: -1L },
         ) { page ->
         val current = groups.getOrNull(page)
+        val exerciseName = current?.first()?.exerciseName
+        val movement = remember(exerciseName) { exerciseName?.let(Movement::forExercise) }
         LazyColumn(
             state = rememberLazyListState(),
             modifier = Modifier.fillMaxSize(),
@@ -218,6 +226,13 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
                         Text("Back")
                     }
                     Spacer(Modifier.weight(1f))
+                    if (!finished && movement != null) {
+                        TextButton(onClick = { formCheck = movement }) {
+                            Icon(Icons.Outlined.Videocam, null, Modifier.size(20.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Form check")
+                        }
+                    }
                     if (finished) {
                         TextButton(onClick = {
                             templateName = workout?.name ?: "Workout"

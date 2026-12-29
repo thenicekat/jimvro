@@ -363,7 +363,21 @@ class UiRefinementFlowTest {
         rule.onNodeWithText("Upper body").assertIsDisplayed()
         rule.onNodeWithText("Bench press").assertIsDisplayed()
         rule.onNodeWithText("Finish workout").assertDoesNotExist()
+        rule.onNodeWithText("Form check").assertDoesNotExist()
         assertEquals(1, runBlocking { repository.workouts.first().size })
+    }
+
+    @Test fun formCheckDoesNotRequireGeminiSetup() {
+        runBlocking { repository.findOrCreateExercise("Back Squat") }
+        launch()
+        rule.onNodeWithText("Start workout").performClick()
+        rule.onNodeWithText("Back Squat").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Form check").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Form check").performClick()
+        rule.onNodeWithText("Gemini API key").assertDoesNotExist()
+        rule.waitUntil(5_000) {
+            listOf("Allow camera", "Start form check").any { rule.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+        }
     }
 
     @Test fun firstVisitStartsWithOneBlankSetAndResumesSameWorkout() {
@@ -373,6 +387,7 @@ class UiRefinementFlowTest {
         rule.onNodeWithText("Seated row").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Finish workout").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Finish workout").assertIsEnabled()
+        rule.onNodeWithText("Form check").assertDoesNotExist()
         val id = runBlocking { repository.workouts.first().single().id }
         val set = runBlocking { repository.workoutSets(id).first().single() }
         assertEquals("Seated row", set.exerciseName)

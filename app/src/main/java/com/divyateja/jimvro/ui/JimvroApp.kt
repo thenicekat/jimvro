@@ -494,6 +494,7 @@ private fun JimvroContent(
                     viewModel = viewModel,
                     workoutId = entry.arguments?.getLong("id") ?: return@composable,
                     settings = settings,
+                    onGeminiKey = { geminiKeyOpen = true },
                     onBack = { navController.popBackStack() },
                 )
             }
@@ -2276,10 +2277,10 @@ private fun SettingsScreen(
             }
         }
         item {
-            SettingsSection("Food photo") {
+            SettingsSection("Gemini") {
                 SettingsActionRow(
                     "Gemini API key",
-                    if (geminiKeyConfigured) "Configured · used only for photo estimates" else "Required to estimate macros from a meal photo",
+                    if (geminiKeyConfigured) "Configured · meal photos and set reviews" else "Optional · meal photos and set reviews",
                     onGeminiKey,
                 )
             }
@@ -2392,7 +2393,7 @@ private fun GeminiKeySheet(settings: AppSettings, onDismiss: () -> Unit, onSave:
     var reveal by remember { mutableStateOf(false) }
     FormSheet(
         title = "Gemini API key",
-        description = "Your key stays on this device. Meal photos are sent to Google Gemini only when you tap Estimate from photo.",
+        description = "Your key is saved on this device. Google Gemini receives meal photos when you request estimates, or a movement summary when you request a set review. Form check video stays on your device.",
         primaryLabel = "Save key",
         primaryEnabled = true,
         onPrimary = { onSave(settings.copy(geminiApiKey = apiKey.trim())) },
