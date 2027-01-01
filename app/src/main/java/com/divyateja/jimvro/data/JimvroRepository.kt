@@ -1,6 +1,7 @@
 package com.divyateja.jimvro.data
 
 import android.content.Context
+import com.divyateja.jimvro.domain.Focus
 import android.database.sqlite.SQLiteDatabase
 import java.net.HttpURLConnection
 import java.net.URL
@@ -23,6 +24,7 @@ class JimvroRepository(private val database: JimvroDatabase) {
     val exercises = database.exerciseDao().observeAll()
     val foodEntries = database.foodDao().observeAll()
     val savedFoods = database.foodDao().observeSaved()
+    val templateMuscleSets = database.templateDao().observeMuscleSets()
     val templates = database.templateDao().observeTemplates()
     val personalRecords = database.workoutDao().observePersonalRecords()
     val recentExercises = database.exerciseDao().observeRecent()
@@ -60,6 +62,33 @@ class JimvroRepository(private val database: JimvroDatabase) {
             WorkoutEntity(performedOn = date),
             listOf(WorkoutSetEntity(workoutId = 0, exerciseId = exerciseId)),
         )
+    }
+
+    internal suspend fun startFlexible(date: String, exerciseId: Long, focus: Focus): Long = database.withTransaction {
+        val dao = database.workoutDao()
+        dao.latestOpenWorkoutId() ?: dao.createWorkout(
+            WorkoutEntity(performedOn = date, name = "Flexible workout", flexibleFocus = focus.name),
+            listOf(flexibleSet(date, exerciseId)),
+        )
+    }
+
+    private suspend fun flexibleSet(date: String, exerciseId: Long, workoutId: Long = 0): WorkoutSetEntity {
+        val previous = database.workoutDao().latestCompletedSets(exerciseId, date, workoutId.takeIf { it > 0 } ?: Long.MAX_VALUE)
+            .firstOrNull { it.setType == "working" }
+        return WorkoutSetEntity(workoutId = workoutId, exerciseId = exerciseId,
+            reps = previous?.reps, weightKg = previous?.weightKg)
+    }
+
+    internal suspend fun acceptSuggestion(workoutId: Long, exerciseId: Long): Boolean = database.withTransaction {
+        val dao = database.workoutDao()
+        val date = dao.activeWorkoutDate(workoutId) ?: return@withTransaction false
+        val sets = dao.sets(workoutId)
+        // A repeated tap or a new pending set invalidates the recommendation.
+        if (sets.none { it.isCompleted && it.setType == "working" } ||
+            sets.any { it.exerciseId == exerciseId || !it.isCompleted && it.setType == "working" }
+        ) return@withTransaction false
+        dao.insertSet(flexibleSet(date, exerciseId, workoutId))
+        true
     }
 
     suspend fun addWorkout(value: WorkoutEntity) = database.workoutDao().insertWorkout(value)
@@ -308,7 +337,7 @@ class JimvroRepository(private val database: JimvroDatabase) {
                 check(cursor.moveToFirst())
                 cursor.getInt(0)
             }
-            require(version in 1..9) { "Unsupported backup version: $version" }
+            require(version in 1..10) { "Unsupported backup version: $version" }
             val required = setOf("measurements", "workouts", "workout_sets", "food_entries")
             val present = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { cursor ->
                 buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }

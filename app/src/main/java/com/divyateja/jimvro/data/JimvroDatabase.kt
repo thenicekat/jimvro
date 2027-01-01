@@ -66,6 +66,7 @@ data class WorkoutEntity(
     val notes: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val finishedAt: Long? = null,
+    val flexibleFocus: String? = null,
 )
 
 @Entity(
@@ -252,6 +253,8 @@ data class TemplateTarget(
     val supersetGroup: Int? = null,
 )
 
+data class TemplateMuscleSets(val templateId: Long, val muscleGroup: String, val sets: Int)
+
 data class WeeklyMuscleSet(
     val muscleGroup: String,
     val setCount: Int,
@@ -434,6 +437,11 @@ interface TemplateDao {
     )
     fun observeTemplates(): Flow<List<TemplateSummary>>
 
+    @Query("""SELECT l.templateId, e.muscleGroup, SUM(l.targetSets) AS sets
+        FROM template_exercises l JOIN exercises e ON e.id = l.exerciseId
+        WHERE l.setType = 'working' GROUP BY l.templateId, e.muscleGroup""")
+    fun observeMuscleSets(): Flow<List<TemplateMuscleSets>>
+
     @Query(
         """SELECT l.id, l.templateId, l.exerciseId, e.name AS exerciseName, e.muscleGroup,
         l.position, l.targetSets, l.repLow, l.repHigh, l.setType, l.supersetGroup
@@ -582,7 +590,7 @@ interface FoodDao {
         BarcodeProductEntity::class,
         ProgressPhotoEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class JimvroDatabase : RoomDatabase() {
@@ -596,7 +604,7 @@ abstract class JimvroDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): JimvroDatabase =
             Room.databaseBuilder(context, JimvroDatabase::class.java, "jimvro.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .build()
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -662,6 +670,11 @@ abstract class JimvroDatabase : RoomDatabase() {
         internal val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE exercises ADD COLUMN machineSetup TEXT")
+            }
+        }
+        internal val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE workouts ADD COLUMN flexibleFocus TEXT")
             }
         }
     }

@@ -461,6 +461,7 @@ internal fun ExercisePickerDialog(
     secondaryLabel: String? = null,
     onSecondary: () -> Unit = {},
     forFirstSet: Boolean = false,
+    onFlexible: (() -> Unit)? = null,
     error: String? = null,
     recentExercises: List<ExerciseEntity> = emptyList(),
     swapSource: ExerciseEntity? = null,
@@ -535,7 +536,10 @@ internal fun ExercisePickerDialog(
                     }
                     ExerciseCatalogFilter("Equipment", equipment, catalog.equipmentOptions, { equipment = it }, Modifier.weight(1f))
                 }
-                if (secondaryLabel != null) TextButton(onClick = onSecondary, modifier = Modifier.padding(horizontal = 12.dp)) { Text(secondaryLabel) }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    if (onFlexible != null) TextButton(onClick = onFlexible) { Text("Flexible workout") }
+                    if (secondaryLabel != null) TextButton(onClick = onSecondary) { Text(secondaryLabel) }
+                }
                 val customActionIndex = if (results.canCreate) minOf(5, results.exercises.size) else results.exercises.size
                 val recentIds = remember(recentExercises) { recentExercises.map { it.id }.toSet() }
                 val exerciseRow: @Composable (ExerciseEntity) -> Unit = { exercise ->

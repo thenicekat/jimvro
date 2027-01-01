@@ -19,6 +19,7 @@ import com.divyateja.jimvro.data.TemplateLine
 import com.divyateja.jimvro.data.TemplateTarget
 import com.divyateja.jimvro.data.ExerciseProgressPoint
 import com.divyateja.jimvro.data.ProgressPhotoEntity
+import com.divyateja.jimvro.domain.Focus
 import com.divyateja.jimvro.data.WeeklyMuscleSet
 import java.io.InputStream
 import java.io.OutputStream
@@ -29,6 +30,7 @@ class AppViewModel(private val repository: JimvroRepository) : ViewModel() {
     val foodEntries = repository.foodEntries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val savedFoods = repository.savedFoods.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val exercises = repository.exercises.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    internal val templateMuscleSets = repository.templateMuscleSets
     val templates = repository.templates.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val personalRecords = repository.personalRecords.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val recentExercises = repository.recentExercises.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -49,6 +51,10 @@ class AppViewModel(private val repository: JimvroRepository) : ViewModel() {
     fun createWorkout(value: WorkoutEntity, sets: List<WorkoutSetEntity>) = viewModelScope.launch {
         repository.createWorkout(value, sets)
     }
+    internal suspend fun startFlexible(date: String, exerciseId: Long, focus: Focus) =
+        repository.startFlexible(date, exerciseId, focus)
+    internal suspend fun acceptSuggestion(workoutId: Long, exerciseId: Long) =
+        repository.acceptSuggestion(workoutId, exerciseId)
     suspend fun startOneSet(exerciseId: Long, date: String): Long = repository.startOneSet(exerciseId, date)
     fun deleteWorkout(id: Long) = viewModelScope.launch { repository.deleteWorkout(id) }
     fun workout(id: Long): Flow<WorkoutEntity?> = repository.workout(id)

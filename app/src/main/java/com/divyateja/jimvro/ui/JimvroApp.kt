@@ -873,7 +873,13 @@ private fun WorkoutStarter(viewModel: AppViewModel, onOpenWorkout: (Long) -> Uni
         }
     }
 
-    if (!showWorkout) {
+    var flexible by rememberSaveable { mutableStateOf(false) }
+    if (flexible) {
+        FlexibleWorkoutSheet(viewModel, today(), onDismiss = { flexible = false }) { id ->
+            onDismiss()
+            onOpenWorkout(id)
+        }
+    } else if (!showWorkout) {
         val exercises by viewModel.exercises.collectAsStateWithLifecycle()
         val recent by viewModel.recentExercises.collectAsStateWithLifecycle()
         ExercisePickerDialog(
@@ -890,6 +896,7 @@ private fun WorkoutStarter(viewModel: AppViewModel, onOpenWorkout: (Long) -> Uni
             onSecondary = { if (!starting) showWorkout = true },
             error = startError,
             forFirstSet = true,
+            onFlexible = { if (!starting) flexible = true },
         )
     }
     if (showWorkout) WorkoutDialog(onDismiss = onDismiss) { value ->

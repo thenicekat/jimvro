@@ -501,6 +501,39 @@ class UiRefinementFlowTest {
         rule.onNodeWithText("Equipment busy?").assertDoesNotExist()
     }
 
+    @Test fun flexibleWorkoutAddsOnlyAcceptedLiftsAndKeepsCurlsForLater() {
+        runBlocking {
+            repository.findOrCreateExercise("Dumbbell bent over row", "back")
+            repository.findOrCreateExercise("Barbell bench press", "chest")
+            repository.findOrCreateExercise("Preacher Curl", "biceps")
+        }
+        launch()
+        rule.onNodeWithText("Start workout").performClick()
+        rule.onNodeWithText("Flexible workout").performClick()
+        rule.onNodeWithText("Curls").performClick()
+        rule.onNodeWithText("Dumbbell bent over row").assertIsDisplayed()
+        rule.onNodeWithText("Start with one set").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Finish workout").fetchSemanticsNodes().isNotEmpty() }
+        val id = runBlocking { repository.workouts.first().single().id }
+        fun sets() = runBlocking { repository.workoutSets(id).first() }
+        assertEquals("Dumbbell bent over row", sets().single().exerciseName)
+        rule.onNodeWithText("Next compound").assertDoesNotExist()
+        runBlocking { repository.completeSet(sets().single().id, 8, null) }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Next compound").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("See isolations").performClick()
+        rule.onNodeWithText("Preacher Curl").assertIsDisplayed()
+        assertEquals(1, sets().size)
+        rule.onNodeWithText("See compounds").performClick()
+        rule.onNodeWithText("Add").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("2 of 2").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("Barbell bench press", sets().last().exerciseName)
+        rule.onNodeWithText("Next isolation").assertDoesNotExist()
+        runBlocking { repository.completeSet(sets().last().id, 10, null) }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Next isolation").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Preacher Curl").assertIsDisplayed()
+        assertEquals(2, sets().size)
+    }
+
     @Test fun ghostUpdatesWhenLoggingAndUndoingWorkingSet() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         if (Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.grantRuntimePermission(

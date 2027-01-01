@@ -2,6 +2,7 @@ package com.divyateja.jimvro.ui
 
 import com.divyateja.jimvro.data.ExerciseEntity
 import com.divyateja.jimvro.data.MUSCLE_GROUPS
+import com.divyateja.jimvro.domain.Lift
 import java.util.Locale
 
 internal data class ExerciseCatalogResults(
@@ -82,7 +83,10 @@ internal class ExerciseCatalog(exercises: List<ExerciseEntity>) {
         val sourceEquipment = source.catalogEquipment()
         val preferred = recent.map { it.id }.toSet()
         val candidateIds = candidates.mapTo(mutableSetOf()) { it.id }
+        // Keep reviewed swaps within the same movement. All other lifts remain searchable.
+        val lift = Lift.match(source)
         val similar = entries.filter {
+            (lift == null || Lift.match(it.exercise) == lift) &&
             it.exercise.id in candidateIds && it.exercise.muscleGroup == source.muscleGroup &&
                 source.muscleGroup != "other" && "pov" !in it.words
         }.sortedWith(

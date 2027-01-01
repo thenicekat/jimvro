@@ -1,6 +1,7 @@
 package com.divyateja.jimvro.data
 
 import androidx.room.Room
+import com.divyateja.jimvro.domain.Focus
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.async
@@ -17,6 +18,38 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class RepositoryBehaviorTest {
+    @Test fun flexibleStartKeepsOrderAndCountsOnlyLoggedWork() = withRepository { repo ->
+        val date = "2026-07-20"
+        val row = repo.findOrCreateExercise("Seated cable row", "back")
+        val curl = repo.findOrCreateExercise("Preacher Curl", "biceps")
+        repo.createTemplate("Pull", listOf(TemplateTarget(row.id, 3, 8, 10), TemplateTarget(curl.id, 2, 10, 12)))
+        assertEquals(5, repo.templateMuscleSets.first().sumOf { it.sets })
+        repo.createWorkout(WorkoutEntity(performedOn = date, finishedAt = 1L), listOf(
+            WorkoutSetEntity(workoutId = 0, exerciseId = row.id, setType = "warmup", reps = 5, weightKg = 10.0, isCompleted = true),
+            WorkoutSetEntity(workoutId = 0, exerciseId = row.id, setNumber = 2, reps = 8, weightKg = 30.0, isCompleted = true),
+        ))
+        val id = repo.startFlexible(date, row.id, Focus.CURLS)
+        assertEquals(id, repo.startFlexible(date, curl.id, Focus.AUTO))
+        val sets = repo.workoutSets(id).first()
+        assertEquals(row.id, sets.single().exerciseId)
+        assertEquals("CURLS", repo.workout(id).first()?.flexibleFocus)
+        assertFalse(repo.acceptSuggestion(id, curl.id))
+        assertEquals(30.0, sets.first().weightKg!!, 0.001)
+        assertTrue(sets.none { it.isCompleted })
+        assertEquals(1, repo.weeklyMuscleSets(date).first().single().setCount)
+        repo.completeSet(sets.first().id, 8, 30.0)
+        assertFalse(repo.acceptSuggestion(id, row.id))
+        val added = coroutineScope { List(2) { async { repo.acceptSuggestion(id, curl.id) } }.awaitAll() }
+        assertEquals(1, added.count { it })
+        val updated = repo.workoutSets(id).first()
+        assertEquals(listOf(row.id, curl.id), updated.map { it.exerciseId })
+        assertNull(updated.last().weightKg)
+        assertFalse(updated.last().isCompleted)
+        assertEquals(2, repo.weeklyMuscleSets(date).first().single().setCount)
+        repo.finishWorkout(id)
+        assertFalse(repo.acceptSuggestion(id, curl.id))
+    }
+
     @Test
     fun concurrentOneSetStartsReuseOneUnloggedSet() = withRepository { repository ->
         val exercise = repository.findOrCreateExercise("Row")

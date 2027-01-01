@@ -163,6 +163,7 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val currentHaptics by rememberUpdatedState(haptics)
+    var askedForNotifications by rememberSaveable(workoutId) { mutableStateOf(false) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val scope = rememberCoroutineScope()
     val goToExercise: (Int) -> Unit = { target ->
@@ -199,6 +200,14 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
         if (finished) {
             restUntil = 0L
             if (showSummary) currentHaptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        }
+    }
+    // On resume, reopen the last lift instead of sending the lifter back to the first exercise.
+    var restoredPage by rememberSaveable(workoutId) { mutableStateOf(false) }
+    LaunchedEffect(workout, groups.size) {
+        if (!restoredPage && !finished && workout?.flexibleFocus != null && groups.isNotEmpty()) {
+            pagerState.scrollToPage(groups.lastIndex)
+            restoredPage = true
         }
     }
     val canEdit = !finished || editingFinished
@@ -321,7 +330,13 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
                                     currentHaptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
                                 }
                             }
-                            if (!finished && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            if (!finished && settings.restSeconds > 0 && !askedForNotifications &&
+                                Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context,
+                                    Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                askedForNotifications = true
+                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
                         },
                         onUncomplete = { viewModel.uncompleteSet(set.id) },
                         onDelete = { pendingSetDelete = set.id },
@@ -371,6 +386,9 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
         }
         }
         }
+        workout?.takeIf { !finished && it.flexibleFocus != null }?.let { session ->
+            NextLift(viewModel, session, sets) { pendingExerciseId = it }
+        }
         if (!finished) prMessage?.let { PersonalRecordNotice(it) }
         if (!finished && restUntil > 0L) {
             RestCountdown(
@@ -395,7 +413,11 @@ fun WorkoutTrackerScreen(viewModel: AppViewModel, workoutId: Long, settings: App
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            if (workout?.flexibleFocus != null) {
+                val lifts = sets.filter { it.isCompleted }.distinctBy { it.exerciseId }.size
+                Text("$lifts ${if (lifts == 1) "lift" else "lifts"} · $completed ${if (completed == 1) "set" else "sets"}",
+                    Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            } else Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("$completed/${sets.size} sets", style = MaterialTheme.typography.titleSmall)
                 val progress = animateFloatAsState(completed.toFloat() / sets.size.coerceAtLeast(1),
                     tween(340), label = "Session progress")
