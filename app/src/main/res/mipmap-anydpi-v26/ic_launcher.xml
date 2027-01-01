@@ -4,4 +4,5 @@
     <foreground>
         <inset android:drawable="@drawable/jimvro_dumbbell" android:inset="16.667%" />
     </foreground>
+    <monochrome android:drawable="@drawable/ic_dumbbell_monochrome" />
 </adaptive-icon>

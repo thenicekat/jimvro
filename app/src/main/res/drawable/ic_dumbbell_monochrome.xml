@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="768"
+    android:viewportHeight="768">
+    <!-- Center the Play icon silhouette in the adaptive layer. -->
+    <group android:translateX="128" android:translateY="128">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M151,239h210v34h-210z M75,210a17,17 0,0 1,34 0v92a17,17 0,0 1,-34 0z M117,188a17,17 0,0 1,34 0v136a17,17 0,0 1,-34 0z M361,188a17,17 0,0 1,34 0v136a17,17 0,0 1,-34 0z M403,210a17,17 0,0 1,34 0v92a17,17 0,0 1,-34 0z" />
+    </group>
+</vector>
