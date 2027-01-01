@@ -1,0 +1,38 @@
+Know how you want to start, but not what to do next? Pick your first lift and let Flex Mode suggest the next one based on what you’ve trained this week.
+
+Jimvro is an offline gym workout tracker. Log weights, reps and sets without an account or ads.
+
+Build your workout one lift at a time
+
+• Tap Start workout, then Flexible workout. Choose a focus or let Auto suggest where to start.
+• Finish your working sets to see a suggestion. Add it, look for another option or finish your workout. Only the lifts you choose go into your log.
+• Feel like doing curls? Jimvro can suggest a row first, then bring curls back after your compound lifts.
+• Select saved routines to set weekly targets by muscle group. See how many working sets you’ve completed toward each target.
+
+Keep moving in a busy gym
+
+• Machine taken? Find alternatives for the same muscle group and filter by equipment.
+• Swap the sets you have left. Keep completed sets and leave your saved routine unchanged.
+• Save seat height, pin position and grip for next time.
+
+See your progress between sets
+
+• Compare today’s reps and weight with your previous workout, set by set.
+• Log in kg or lb, rate effort and time your rest.
+• Follow personal records, lift charts and your training calendar.
+
+Prefer a plan? Start from a saved routine or log exercises on your own.
+
+Track more than lifts
+
+• Log meals, scan barcodes and track calories and protein.
+• Record measurements and progress photos.
+• Try on-device form checks with optional spoken cues for supported exercises.
+
+Your data and optional connections
+
+Your log is stored on your device. You can choose to sync supported data with Health Connect. Barcode lookups may send a product code to Open Food Facts.
+
+With your own Gemini API key, you can request a meal estimate from a photo or feedback on a form check. These requests send the selected meal photo or a movement summary to Google. Form check video stays on your device and is not saved.
+
+Jimvro is not a medical device and does not diagnose, treat, cure or prevent any medical condition. Consult a healthcare professional for medical advice, diagnosis or treatment.
